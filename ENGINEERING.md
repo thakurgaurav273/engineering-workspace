@@ -1,8 +1,8 @@
-# Grovyn One - Engineering Backend API
+# LoomWork - Engineering Backend API
 
 ## Overview
 
-NestJS 10 REST API for the Grovyn One engineering performance platform. All endpoints are org-scoped via JWT payload. Interactive docs available at `/api/docs` when running.
+NestJS 10 REST API for the LoomWork engineering performance platform. All endpoints are org-scoped via JWT payload. Interactive docs available at `/api/docs` when running.
 
 ## Stack
 
@@ -146,7 +146,7 @@ stale org's data flashes on screen, and re-renders in place - no page reload.
 ## Invitations
 
 One unified flow for inviting **both** brand-new emails and emails that already have a
-Grovyn One account elsewhere - `POST /invitations` always creates a `pending`
+LoomWork account elsewhere - `POST /invitations` always creates a `pending`
 `Invitation` and emails an accept-link, never an instant account+password email.
 
 | Method | Path | Description |

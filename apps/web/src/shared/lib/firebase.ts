@@ -43,7 +43,9 @@ export async function requestPushToken(): Promise<string | null> {
 
     // Service workers can't read env, so the platform branding for background
     // notifications travels as query params on the worker's URL.
-    const swParams = new URLSearchParams({ name: brand.name, icon: brand.logoUrl });
+    // Notification icons must be raster on several platforms, so swap the default SVG mark for its PNG.
+    const icon = brand.logoUrl.endsWith(".svg") ? "/loomwork-icon-192.png" : brand.logoUrl;
+    const swParams = new URLSearchParams({ name: brand.name, icon });
     await navigator.serviceWorker.register(`/firebase-messaging-sw.js?${swParams}`);
     // .register() resolves once the registration exists, not once it's active -
     // PushManager.subscribe() (called internally by getToken()) requires an
