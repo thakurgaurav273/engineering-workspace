@@ -31,7 +31,7 @@ export const PLANS: Plan[] = [
   {
     key: "free",
     name: "Free",
-    tagline: "For small teams getting started",
+    tagline: "All of Engineering, for small teams",
     monthly: 0,
     yearly: 0,
     people: 5,
@@ -39,11 +39,12 @@ export const PLANS: Plan[] = [
     includesLabel: "Includes",
     features: [
       "Up to 5 people",
+      "2 teams and 250 issues",
+      "5 active goals linked to issues",
       "Daily check-ins with reminders",
-      "Goals linked to issues",
-      "Issues, cycles and projects",
-      "Weekly self and manager reviews",
+      "Weekly self reviews",
       "Recognition and leaderboard",
+      "90 days of check-in and review history",
     ],
   },
   {
@@ -58,6 +59,9 @@ export const PLANS: Plan[] = [
     includesLabel: "Everything in Free, plus",
     features: [
       "Up to 15 people",
+      "Unlimited teams, issues and goals",
+      "Full check-in and review history",
+      "Manager reviews with ratings",
       "Clients, proposals and quotations",
       "GST invoices and payment tracking",
       "Offer letters with signatures",
@@ -83,10 +87,15 @@ export const COMPARISON: { group: string; rows: { feature: string; free: Cell; t
     group: "Engineering",
     rows: [
       { feature: "People", free: "Up to 5", team: "Up to 15", business: "Up to 50" },
+      { feature: "Teams", free: "2", team: "Unlimited", business: "Unlimited" },
+      { feature: "Issues (archived don't count)", free: "250", team: "Unlimited", business: "Unlimited" },
+      { feature: "Active goals", free: "5", team: "Unlimited", business: "Unlimited" },
+      { feature: "Check-in and review history", free: "90 days", team: "Full", business: "Full" },
       { feature: "Daily check-ins and reminders", free: true, team: true, business: true },
       { feature: "Goals linked to issues and projects", free: true, team: true, business: true },
-      { feature: "Issues, cycles, projects and teams", free: true, team: true, business: true },
-      { feature: "Weekly self and manager reviews", free: true, team: true, business: true },
+      { feature: "Cycles and projects", free: true, team: true, business: true },
+      { feature: "Weekly self reviews", free: true, team: true, business: true },
+      { feature: "Manager reviews with ratings", free: false, team: true, business: true },
       { feature: "Recognition and leaderboard", free: true, team: true, business: true },
     ],
   },
@@ -115,7 +124,11 @@ export const COMPARISON: { group: string; rows: { feature: string; free: Cell; t
 export const PRICING_FAQ: { q: string; a: string }[] = [
   {
     q: "Is the Free plan really free?",
-    a: "Yes. It covers up to 5 people and the whole Engineering app, with no time limit and no card needed to sign up.",
+    a: "Yes. Every Engineering module is included for up to 5 people, with limits on teams, issues, goals and history (see the comparison above). There's no time limit and no card needed to sign up.",
+  },
+  {
+    q: "What happens when we reach a Free limit?",
+    a: "Nothing is deleted. You can still see and edit everything you have; you just can't add more teams, issues or goals until you archive some or upgrade. History older than 90 days stays stored and reappears as soon as you upgrade.",
   },
   {
     q: "Why one price for the organization instead of per person?",
