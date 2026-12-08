@@ -8,9 +8,10 @@
  */
 export function getBrand(): { name: string; tagline: string; logoUrl: string } {
   return {
-    name: process.env.APP_NAME || 'Workspace',
+    name: process.env.APP_NAME || 'LoomWork',
     tagline: process.env.APP_TAGLINE || '',
-    logoUrl: absoluteLogoUrl(process.env.APP_LOGO_URL),
+    // PNG rather than the SVG mark: many email clients don't display SVG images.
+    logoUrl: absoluteLogoUrl(process.env.APP_LOGO_URL || '/loomwork-icon-192.png'),
   };
 }
 

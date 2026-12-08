@@ -14,7 +14,11 @@ const DEMO_EMAIL = process.env.NEXT_PUBLIC_DEMO_EMAIL;
 const DEMO_PASSWORD = process.env.NEXT_PUBLIC_DEMO_PASSWORD;
 
 export function LoginPage() {
-  const [mode, setMode] = useState<"login" | "register">("login");
+  // `/login?mode=register` opens straight on "Create org" (linked from the landing page). Safe to
+  // read window here: <Providers> only renders after client mount.
+  const [mode, setMode] = useState<"login" | "register">(() =>
+    new URLSearchParams(window.location.search).get("mode") === "register" ? "register" : "login",
+  );
   const [loading, setLoading] = useState(false);
   const [demoLoading, setDemoLoading] = useState(false);
   const [error, setError] = useState("");
