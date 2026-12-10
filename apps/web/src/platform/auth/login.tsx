@@ -1,11 +1,13 @@
-import { useState } from "react";
+import { useId, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Sparkles } from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
 import { api } from "@/shared/lib/api";
 import { storeAuth, type AuthUser } from "@/platform/auth/auth";
 import { registerCurrentDevice } from "@/shared/lib/notifications";
 import { brand } from "@/shared/lib/brand";
 import { BrandMark } from "@/shared/components/brand-mark";
+import { InstallAppLink } from "@/platform/pwa/install-app";
 
 // Public demo account offered under the sign-in form (e.g. on a portfolio deploy), created by
 // apps/api's demo seed. Both are inlined into the client bundle, so only ever set them to a
@@ -13,30 +15,64 @@ import { BrandMark } from "@/shared/components/brand-mark";
 const DEMO_EMAIL = process.env.NEXT_PUBLIC_DEMO_EMAIL;
 const DEMO_PASSWORD = process.env.NEXT_PUBLIC_DEMO_PASSWORD;
 
+type Mode = "login" | "register";
+type AuthResponse = { accessToken: string; refreshToken: string; user: AuthUser };
+
+const slugify = (name: string) =>
+  name
+    .toLowerCase()
+    .trim()
+    .replace(/\s+/g, "-")
+    .replace(/[^a-z0-9-]/g, "")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
+
+/**
+ * Sign in / create an organization. Built phone-first: the page scrolls normally instead of
+ * centring a fixed-height box (which pushed the top off-screen on short screens), inputs use
+ * 16px text on phones so iOS doesn't zoom on focus, and fields carry autocomplete hints so
+ * password managers and the installed app fill them in.
+ */
 export function LoginPage() {
-  // `/login?mode=register` opens straight on "Create org" (linked from the landing page). Safe to
-  // read window here: <Providers> only renders after client mount.
-  const [mode, setMode] = useState<"login" | "register">(() =>
+  // `/login?mode=register` opens straight on "Create organization" (linked from the landing
+  // page). Safe to read window here: <Providers> only renders after client mount.
+  const [mode, setModeState] = useState<Mode>(() =>
     new URLSearchParams(window.location.search).get("mode") === "register" ? "register" : "login",
   );
   const [loading, setLoading] = useState(false);
   const [demoLoading, setDemoLoading] = useState(false);
   const [error, setError] = useState("");
+  const [orgName, setOrgName] = useState("");
+  const [slug, setSlug] = useState("");
+  const [slugEdited, setSlugEdited] = useState(false);
   const navigate = useRouter();
 
-  const signIn = async (email: string, password: string, setPending: (pending: boolean) => void) => {
+  const setMode = (next: Mode) => {
+    setModeState(next);
+    setError("");
+    const url = new URL(window.location.href);
+    if (next === "register") url.searchParams.set("mode", "register");
+    else url.searchParams.delete("mode");
+    window.history.replaceState(null, "", url);
+  };
+
+  const finish = (data: AuthResponse) => {
+    storeAuth(data.accessToken, data.refreshToken, data.user);
+    void registerCurrentDevice();
+    navigate.push("/");
+  };
+
+  const signIn = async (
+    email: string,
+    password: string,
+    setPending: (pending: boolean) => void,
+  ) => {
     setPending(true);
     setError("");
     try {
-      const data = await api.post<{ accessToken: string; refreshToken: string; user: AuthUser }>(
-        "/auth/login",
-        { email, password },
-      );
-      storeAuth(data.accessToken, data.refreshToken, data.user);
-      void registerCurrentDevice();
-      navigate.push("/");
+      finish(await api.post<AuthResponse>("/auth/login", { email, password }));
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Login failed");
+      setError(err instanceof Error ? err.message : "Sign-in failed");
     } finally {
       setPending(false);
     }
@@ -45,7 +81,7 @@ export function LoginPage() {
   const handleLogin = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
-    void signIn(String(fd.get("email")), String(fd.get("password")), setLoading);
+    void signIn(String(fd.get("email")).trim(), String(fd.get("password")), setLoading);
   };
 
   const handleRegister = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -53,137 +89,294 @@ export function LoginPage() {
     setLoading(true);
     setError("");
     const fd = new FormData(e.currentTarget);
-    const slug = (fd.get("orgSlug") as string) ||
-      (fd.get("orgName") as string).toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "");
     try {
-      const data = await api.post<{ accessToken: string; refreshToken: string; user: AuthUser }>(
-        "/auth/register",
-        {
-          email: fd.get("email"),
+      finish(
+        await api.post<AuthResponse>("/auth/register", {
+          email: String(fd.get("email")).trim(),
           password: fd.get("password"),
-          firstName: fd.get("firstName"),
-          lastName: fd.get("lastName"),
-          organizationName: fd.get("orgName"),
-          organizationSlug: slug,
-        },
+          firstName: String(fd.get("firstName")).trim(),
+          lastName: String(fd.get("lastName")).trim(),
+          organizationName: orgName.trim(),
+          organizationSlug: slug || slugify(orgName),
+        }),
       );
-      storeAuth(data.accessToken, data.refreshToken, data.user);
-      void registerCurrentDevice();
-      navigate.push("/");
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Registration failed");
+      setError(err instanceof Error ? err.message : "Couldn't create the organization");
     } finally {
       setLoading(false);
     }
   };
 
+  const busy = loading || demoLoading;
+  const hasDemo = !!(DEMO_EMAIL && DEMO_PASSWORD);
+
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center px-4">
-      <div className="w-full max-w-sm">
-        <div className="flex items-center gap-2.5 mb-8 justify-center">
-          <BrandMark name={brand.name} src={brand.logoUrl} />
-          <div>
-            <div className="text-[15px] font-semibold tracking-tight">{brand.name}</div>
-            {brand.tagline && <div className="text-[11px] text-muted-foreground">{brand.tagline}</div>}
-          </div>
-        </div>
+    <div className="flex min-h-dvh flex-col bg-background">
+      <header className="mx-auto flex w-full max-w-[420px] items-center px-5 pt-6 sm:pt-10">
+        <Link href="/" className="flex items-center gap-2.5" aria-label={`${brand.name} home`}>
+          <BrandMark name={brand.name} src={brand.logoUrl} className="h-7 w-7" />
+          <span className="text-[15px] font-semibold tracking-tight">{brand.name}</span>
+        </Link>
+      </header>
 
-        <div className="rounded-xl border border-border bg-card p-6 space-y-5">
-          <div className="flex rounded-md border border-border p-0.5 gap-0.5">
-            {(["login", "register"] as const).map(m => (
-              <button
-                key={m}
-                onClick={() => { setMode(m); setError(""); }}
-                className={`flex-1 py-1.5 rounded text-[12.5px] font-medium transition-colors capitalize ${mode === m ? "bg-accent text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"}`}
-              >
-                {m === "login" ? "Sign in" : "Create org"}
-              </button>
-            ))}
-          </div>
+      {/* my-auto centres the form when there's room and lets the page scroll when there isn't. */}
+      <main className="mx-auto my-auto w-full max-w-[420px] px-5 py-8 sm:py-12">
+        <div className="sm:rounded-xl sm:border sm:border-border sm:bg-card sm:p-8">
+          <h1 className="text-[22px] font-semibold tracking-tight">
+            {mode === "login" ? "Sign in" : "Create your organization"}
+          </h1>
+          <p className="mt-1.5 text-[14px] leading-relaxed text-muted-foreground sm:text-[13.5px]">
+            {mode === "login"
+              ? `Welcome back. Sign in to your ${brand.name} workspace.`
+              : "Start on the Free plan for up to 5 people. No card needed."}
+          </p>
 
-          {error && (
-            <div className="rounded-md bg-rose-500/10 border border-rose-500/20 px-3 py-2 text-[12.5px] text-rose-600 dark:text-rose-400">
+          {error ? (
+            <div
+              role="alert"
+              className="mt-5 rounded-md border border-rose-500/25 bg-rose-500/10 px-3 py-2.5 text-[13px] text-rose-600 dark:text-rose-400"
+            >
               {error}
             </div>
-          )}
+          ) : null}
 
           {mode === "login" ? (
-            <form onSubmit={handleLogin} className="space-y-3">
-              <Field label="Email" name="email" type="email" placeholder="you@company.com" />
-              <Field label="Password" name="password" type="password" placeholder="••••••••" />
-              <SubmitBtn loading={loading}>Sign in</SubmitBtn>
+            <form onSubmit={handleLogin} className="mt-6 space-y-4">
+              <Field
+                label="Email"
+                name="email"
+                type="email"
+                autoComplete="username"
+                placeholder="you@company.com"
+              />
+              <PasswordField autoComplete="current-password" />
+              <SubmitBtn loading={loading} disabled={busy}>
+                Sign in
+              </SubmitBtn>
             </form>
           ) : (
-            <form onSubmit={handleRegister} className="space-y-3">
-              <div className="grid grid-cols-2 gap-2">
-                <Field label="First name" name="firstName" placeholder="Ava" />
-                <Field label="Last name" name="lastName" placeholder="Chen" />
+            <form onSubmit={handleRegister} className="mt-6 space-y-4">
+              <div className="grid grid-cols-2 gap-3">
+                <Field
+                  label="First name"
+                  name="firstName"
+                  autoComplete="given-name"
+                  placeholder="Ava"
+                />
+                <Field
+                  label="Last name"
+                  name="lastName"
+                  autoComplete="family-name"
+                  placeholder="Chen"
+                />
               </div>
-              <Field label="Work email" name="email" type="email" placeholder="ava@company.com" />
-              <Field label="Password" name="password" type="password" placeholder="Min 8 chars" />
-              <Field label="Organization name" name="orgName" placeholder="Acme Engineering" />
-              <Field label="Org slug" name="orgSlug" placeholder="acme (auto-generated)" required={false} />
-              <SubmitBtn loading={loading}>Create organization</SubmitBtn>
+              <Field
+                label="Work email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                placeholder="ava@company.com"
+              />
+              <PasswordField
+                autoComplete="new-password"
+                minLength={8}
+                hint="At least 8 characters."
+              />
+              <Field
+                label="Organization name"
+                name="orgName"
+                autoComplete="organization"
+                placeholder="Acme Engineering"
+                value={orgName}
+                onChange={(v) => {
+                  setOrgName(v);
+                  if (!slugEdited) setSlug(slugify(v));
+                }}
+              />
+              <Field
+                label="Organization URL"
+                name="orgSlug"
+                required={false}
+                placeholder="acme-engineering"
+                autoCapitalize="none"
+                value={slug}
+                onChange={(v) => {
+                  setSlugEdited(true);
+                  setSlug(slugify(v));
+                }}
+                hint="Filled in from the name. Lowercase letters, numbers and dashes."
+              />
+              <SubmitBtn loading={loading} disabled={busy}>
+                Create organization
+              </SubmitBtn>
+              <p className="text-[12px] leading-relaxed text-muted-foreground">
+                By creating an organization you agree to the{" "}
+                <Link href="/terms" className="underline underline-offset-2 hover:text-foreground">
+                  terms
+                </Link>{" "}
+                and{" "}
+                <Link
+                  href="/privacy"
+                  className="underline underline-offset-2 hover:text-foreground"
+                >
+                  privacy policy
+                </Link>
+                .
+              </p>
             </form>
           )}
-        </div>
 
-        {DEMO_EMAIL && DEMO_PASSWORD && (
-          <div className="mt-4 rounded-xl border border-dashed border-border bg-card/60 p-4 text-center">
-            <div className="text-[13px] font-semibold">Just exploring?</div>
-            <p className="mt-1 text-[12px] leading-relaxed text-muted-foreground">
-              No need to create an organization. Sign in as the demo admin of a sample company
-              with months of data already in it.
-            </p>
+          <p className="mt-6 text-[14px] text-muted-foreground sm:text-[13px]">
+            {mode === "login" ? "New to " + brand.name + "? " : "Already have an account? "}
             <button
               type="button"
-              onClick={() => void signIn(DEMO_EMAIL, DEMO_PASSWORD, setDemoLoading)}
-              disabled={loading || demoLoading}
-              className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-md border border-border bg-background py-2 text-[13px] font-semibold transition-colors hover:bg-accent disabled:opacity-60"
+              onClick={() => setMode(mode === "login" ? "register" : "login")}
+              className="font-medium text-foreground underline underline-offset-2 hover:no-underline"
             >
-              <Sparkles className="h-3.5 w-3.5" />
-              {demoLoading ? "Signing in…" : "Sign in as demo user"}
+              {mode === "login" ? "Create an organization" : "Sign in"}
             </button>
-            <div className="mt-2 font-mono text-[11px] text-muted-foreground">
-              {DEMO_EMAIL} · {DEMO_PASSWORD}
-            </div>
-          </div>
-        )}
+          </p>
 
-        <p className="mt-4 text-center text-[11.5px] text-muted-foreground">
-          {brand.name}
-          {brand.tagline && ` · ${brand.tagline}`}
-        </p>
-      </div>
+          {hasDemo ? (
+            <div className="mt-8 border-t border-border pt-6">
+              <div className="text-[14px] font-medium sm:text-[13.5px]">Just looking around?</div>
+              <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
+                Open a sample company with months of data, as its admin.
+              </p>
+              <button
+                type="button"
+                onClick={() => void signIn(DEMO_EMAIL!, DEMO_PASSWORD!, setDemoLoading)}
+                disabled={busy}
+                className="mt-3 h-11 w-full rounded-md border border-border bg-background text-[14px] font-medium transition-colors hover:bg-accent disabled:opacity-60 sm:h-10 sm:text-[13.5px]"
+              >
+                {demoLoading ? "Opening the demo…" : "Explore the demo"}
+              </button>
+            </div>
+          ) : null}
+        </div>
+      </main>
+
+      <footer className="mx-auto flex w-full max-w-[420px] flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 pb-6 text-[12.5px] text-muted-foreground">
+        <InstallAppLink />
+        <nav className="flex gap-4">
+          <Link href="/privacy" className="hover:text-foreground">
+            Privacy
+          </Link>
+          <Link href="/terms" className="hover:text-foreground">
+            Terms
+          </Link>
+        </nav>
+      </footer>
     </div>
   );
 }
 
+const inputClass =
+  "h-11 w-full rounded-md border border-border bg-background px-3 text-[16px] outline-none transition-colors placeholder:text-muted-foreground/60 focus:border-ring focus:ring-2 focus:ring-ring/20 sm:h-10 sm:text-[14px]";
+const labelClass = "mb-1.5 block text-[13px] font-medium";
+const hintClass = "mt-1.5 text-[12px] text-muted-foreground";
+
 function Field({
-  label, name, type = "text", placeholder, required = true,
+  label,
+  name,
+  type = "text",
+  placeholder,
+  required = true,
+  autoComplete,
+  autoCapitalize,
+  value,
+  onChange,
+  hint,
 }: {
-  label: string; name: string; type?: string; placeholder?: string; required?: boolean;
+  label: string;
+  name: string;
+  type?: string;
+  placeholder?: string;
+  required?: boolean;
+  autoComplete?: string;
+  autoCapitalize?: string;
+  value?: string;
+  onChange?: (value: string) => void;
+  hint?: string;
 }) {
+  const id = useId();
   return (
     <div>
-      <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{label}</label>
+      <label htmlFor={id} className={labelClass}>
+        {label}
+        {!required ? <span className="font-normal text-muted-foreground"> (optional)</span> : null}
+      </label>
       <input
+        id={id}
         name={name}
         type={type}
         placeholder={placeholder}
         required={required}
-        className="mt-1.5 w-full rounded-md border border-border bg-background px-3 py-2 text-[13px] outline-none focus:border-foreground/40 placeholder:text-muted-foreground/50"
+        autoComplete={autoComplete}
+        autoCapitalize={type === "email" ? "none" : autoCapitalize}
+        spellCheck={type === "email" ? false : undefined}
+        {...(onChange ? { value, onChange: (e) => onChange(e.target.value) } : {})}
+        className={inputClass}
       />
+      {hint ? <p className={hintClass}>{hint}</p> : null}
     </div>
   );
 }
 
-function SubmitBtn({ children, loading }: { children: React.ReactNode; loading: boolean }) {
+function PasswordField({
+  autoComplete,
+  minLength,
+  hint,
+}: {
+  autoComplete: "current-password" | "new-password";
+  minLength?: number;
+  hint?: string;
+}) {
+  const id = useId();
+  const [visible, setVisible] = useState(false);
+  return (
+    <div>
+      <label htmlFor={id} className={labelClass}>
+        Password
+      </label>
+      <div className="relative">
+        <input
+          id={id}
+          name="password"
+          type={visible ? "text" : "password"}
+          required
+          minLength={minLength}
+          autoComplete={autoComplete}
+          className={`${inputClass} pr-11`}
+        />
+        <button
+          type="button"
+          onClick={() => setVisible((v) => !v)}
+          aria-label={visible ? "Hide password" : "Show password"}
+          className="absolute inset-y-0 right-0 grid w-11 place-items-center text-muted-foreground hover:text-foreground"
+        >
+          {visible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+        </button>
+      </div>
+      {hint ? <p className={hintClass}>{hint}</p> : null}
+    </div>
+  );
+}
+
+function SubmitBtn({
+  children,
+  loading,
+  disabled,
+}: {
+  children: React.ReactNode;
+  loading: boolean;
+  disabled: boolean;
+}) {
   return (
     <button
       type="submit"
-      disabled={loading}
-      className="w-full mt-1 rounded-md bg-primary text-primary-foreground shadow-sm hover:bg-primary/90 py-2 text-[13px] font-semibold transition-opacity disabled:opacity-60"
+      disabled={disabled}
+      className="h-11 w-full rounded-md bg-primary text-[14px] font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 disabled:opacity-60 sm:h-10 sm:text-[13.5px]"
     >
       {loading ? "Please wait…" : children}
     </button>

@@ -259,3 +259,50 @@ access and only adding is blocked.
       `FRONTEND_URL="https://tracker.grovyn.in"`.
 - [ ] Commit the pending `.env.example` / `ENGINEERING.md` changes and the untracked
       `README.md`.
+
+---
+
+# Tasks: Create issues by voice (or one typed sentence)
+
+"Checkout fails on Safari, assign to Karan, high priority, due Friday, label bug" fills the
+New issue form. Nothing is created until the person presses Create.
+
+- [x] On-device parser `apps/web/src/applications/engineering/lib/issue-intent.ts`: assignee
+      (full/first/last name, "me"; never guesses between two people with the same first name;
+      reports unknown names), priority (urgent/high/medium/low, P0-P4), due date (today,
+      tomorrow, Friday, next Friday, end of week/month, in 3 days, 15th Dec, 20/12), labels
+      (explicit "label bug" and label words in the sentence), team, project, cycle
+      (current/next/number), estimate ("3 points"), description (second sentence or
+      "description …"). Instant, offline, every plan.
+- [x] Speech: `shared/hooks/use-speech-recognition.ts` (browser's Web Speech API; Chrome/Edge,
+      Android, Safari). No audio reaches our servers; unsupported browsers just type (or use
+      the keyboard's dictation).
+- [x] AI refine (when `HF_API_KEY` is set): `GET /issues/draft/status`, `POST /issues/draft`
+      (`IssueDraftService`). Model sees org names only and answers with names; mapped back to
+      ids server-side. 9s timeout, 20 requests / 10 min per person. Merge: device picks win,
+      AI fills empty fields and tidies an untouched title/description; manual edits never
+      overwritten.
+- [x] UI: quick-fill bar in New issue (`issue-quick-fill.tsx`), "By voice" button on Issues,
+      `/issues?new=voice`, and a "New issue by voice" home-screen shortcut (manifest).
+- [ ] Later: a mic on the issue comment box; Hindi phrases ("kal tak", "Karan ko assign karo").
+
+---
+
+# Tasks: Settings -> AI (bring your own key)
+
+- [x] Providers (`kernel/ai/ai-providers.ts`): Google Gemini, Groq, OpenRouter, Mistral,
+      Hugging Face (free tiers) and OpenAI, Anthropic. Fixed official URLs only (no custom base
+      URL, so no SSRF and no key redirection); redirects refused; provider error text never
+      passed on (it can echo the key).
+- [x] Keys (`OrgAiKey`, migration `20261210140000_org_ai_keys`): verified with the provider
+      before saving (list/who-am-I calls, no tokens spent), encrypted with AES-256-GCM bound to
+      org + provider (`common/utils/secret-box.ts`), never returned (last-4 hint only), never
+      in audit metadata. Refuses to store keys in production without a 32+ char ENCRYPTION_KEY.
+- [x] `OrgAiService.complete()` is the single path to a model: org's chosen key, else the
+      platform's HF_API_KEY, else "not set up". `aiEnabled = false` stops all AI calls. Issue
+      drafts and AI invoice drafts now use it.
+- [x] API `organizations/me/ai` (owner/admin; not grantable by custom roles; audited);
+      per-org caps on key checks and tests. Web: Settings -> AI.
+- [ ] Prod: set ENCRYPTION_KEY (32+ chars) before anyone saves a key, and back it up.
+- [ ] Later: key rotation tooling for ENCRYPTION_KEY (re-encrypt with a new key).
+

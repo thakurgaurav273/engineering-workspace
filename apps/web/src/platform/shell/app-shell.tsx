@@ -55,6 +55,7 @@ import {
   type SidebarSearch,
 } from "@/platform/registry/app-sidebar-sections";
 import { PlanBadge } from "@/platform/plan/plan-locked";
+import { InstallAppLink } from "@/platform/pwa/install-app";
 
 // Static fallback navigation. Used when the registryNav flag is off, or as a safety net
 // if the registry hasn't loaded yet - so the sidebar is never empty. The registry's
@@ -94,7 +95,20 @@ const FALLBACK_NAV = [
   },
 ];
 
-export function AppShell({ children, right }: { children: ReactNode; right?: ReactNode }) {
+/**
+ * `right` is the side panel (xl and up). Below xl it renders inline: after the page content by
+ * default, or before it with `rightFirst` (pages whose panel is the main action, like submitting
+ * today's check-in).
+ */
+export function AppShell({
+  children,
+  right,
+  rightFirst = false,
+}: {
+  children: ReactNode;
+  right?: ReactNode;
+  rightFirst?: boolean;
+}) {
   const pathname = usePathname();
   const { isDark, setTheme } = useTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -228,6 +242,7 @@ export function AppShell({ children, right }: { children: ReactNode; right?: Rea
             <div className="text-[10.5px] text-muted-foreground truncate">{displayEmail}</div>
           </div>
         </div>
+        <InstallAppLink className="flex w-full px-2 py-1.5 text-[12.5px] text-muted-foreground" />
         <button
           onClick={handleLogout}
           className="w-full flex items-center gap-2 rounded-md px-2 py-1.5 text-[12.5px] text-muted-foreground hover:text-foreground hover:bg-accent/60 transition-colors"
@@ -240,7 +255,8 @@ export function AppShell({ children, right }: { children: ReactNode; right?: Rea
   );
 
   return (
-    <div className="flex h-screen overflow-hidden w-full bg-background text-foreground">
+    <div className="flex h-dvh overflow-hidden w-full bg-background text-foreground">
+      {/* h-dvh, not h-screen: on phones 100vh includes the area behind the browser's toolbars. */}
       {/* Desktop sidebar */}
       <aside className="hidden lg:flex w-[240px] shrink-0 border-r border-border bg-sidebar">
         {SidebarInner}
@@ -251,7 +267,7 @@ export function AppShell({ children, right }: { children: ReactNode; right?: Rea
         <div className="fixed inset-0 z-50 lg:hidden">
           <div className="absolute inset-0 bg-foreground/30" onClick={() => setMobileOpen(false)} />
           <aside
-            className="absolute inset-y-0 left-0 w-[260px] bg-sidebar border-r border-border animate-slide-in-right"
+            className="absolute inset-y-0 left-0 w-[min(280px,85vw)] bg-sidebar border-r border-border animate-slide-in-right"
             style={{ animation: "fade-in 0.2s ease-out" }}
           >
             {SidebarInner}
@@ -262,8 +278,9 @@ export function AppShell({ children, right }: { children: ReactNode; right?: Rea
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <header className="relative z-30 flex h-14 shrink-0 items-center gap-3 border-b border-border bg-background/80 backdrop-blur px-4 lg:px-6">
           <button
-            className="lg:hidden -ml-1 grid h-8 w-8 place-items-center rounded-md hover:bg-accent"
+            className="lg:hidden -ml-1.5 grid h-9 w-9 place-items-center rounded-md hover:bg-accent"
             onClick={() => setMobileOpen(true)}
+            aria-label="Open menu"
           >
             <Menu className="h-4 w-4" />
           </button>
@@ -274,7 +291,14 @@ export function AppShell({ children, right }: { children: ReactNode; right?: Rea
           </div>
 
           {/* Center: global search */}
-          <div className="flex flex-1 justify-center px-2">
+          <div className="flex flex-1 justify-end px-1 md:justify-center md:px-2">
+            <button
+              onClick={() => setPaletteOpen(true)}
+              className="grid h-9 w-9 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground md:hidden"
+              aria-label="Search"
+            >
+              <Search className="h-4 w-4" />
+            </button>
             <button
               onClick={() => setPaletteOpen(true)}
               className="hidden md:flex w-full max-w-md items-center gap-2 rounded-md border border-border bg-surface px-2.5 py-1.5 text-muted-foreground hover:bg-accent/60 transition-colors"
@@ -395,8 +419,11 @@ export function AppShell({ children, right }: { children: ReactNode; right?: Rea
             )}
             {/* Below xl there's no separate sidebar column, so the right panel (e.g. the
                 check-in/recognition submit forms) renders inline instead of disappearing. */}
-            {right && <div className="xl:hidden">{right}</div>}
+            {right && rightFirst && <div className="xl:hidden">{right}</div>}
             {children}
+            {right && !rightFirst && (
+              <div className="border-t border-border xl:hidden">{right}</div>
+            )}
           </main>
           {right && (
             <aside className="hidden xl:block w-[360px] shrink-0 border-l border-border bg-surface/40">

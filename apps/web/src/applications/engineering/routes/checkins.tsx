@@ -360,7 +360,7 @@ export function CheckInsPage() {
   );
 
   return (
-    <AppShell right={submitPanel}>
+    <AppShell right={submitPanel} rightFirst>
       <PageHeader
         title="Check-ins"
         description="A daily pulse from every engineer. Simple, fast, honest."

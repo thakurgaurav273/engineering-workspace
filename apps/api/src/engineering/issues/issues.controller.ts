@@ -8,7 +8,8 @@ import { ProjectsService } from "./projects.service";
 import { CyclesService } from "./cycles.service";
 import { LabelsService } from "./labels.service";
 import { StatesService } from "./states.service";
-import { CreateIssueDto, IssueCommentDto, ListIssuesDto, UpdateIssueDto } from "./dto/issue.dto";
+import { CreateIssueDto, DraftIssueDto, IssueCommentDto, ListIssuesDto, UpdateIssueDto } from "./dto/issue.dto";
+import { IssueDraftService } from "./issue-draft.service";
 import { AddTeamMemberDto, CreateTeamDto, UpdateTeamDto } from "./dto/team.dto";
 import { CreateProjectDto, ListProjectsDto, UpdateProjectDto } from "./dto/project.dto";
 import { CompleteCycleDto, CreateCycleDto, UpdateCycleDto } from "./dto/cycle.dto";
@@ -211,7 +212,24 @@ export class IssueStatesController {
 @UseGuards(JwtAuthGuard)
 @Controller("issues")
 export class IssuesController {
-  constructor(private issues: IssuesService) {}
+  constructor(
+    private issues: IssuesService,
+    private drafts: IssueDraftService,
+  ) {}
+
+  @Get("draft/status")
+  @ApiOperation({ summary: "Whether AI can refine issues described in a sentence" })
+  async draftStatus(@CurrentUser() user: JwtPayload) {
+    return { ai: await this.drafts.isAvailable(user.orgId) };
+  }
+
+  @Post("draft")
+  @ApiOperation({
+    summary: "AI draft of an issue from one sentence (spoken or typed); fills the form, creates nothing",
+  })
+  draft(@CurrentUser() user: JwtPayload, @Body() dto: DraftIssueDto) {
+    return this.drafts.draft(user, dto);
+  }
 
   @Get("mine")
   @ApiOperation({ summary: "Open issues assigned to me, and ones I created for others" })

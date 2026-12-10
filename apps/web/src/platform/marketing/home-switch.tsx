@@ -4,6 +4,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { isAuthenticated } from "@/platform/auth/auth";
 import { HomeLanding } from "@/platform/registry/home-landing";
 import { LandingPage } from "./landing-page";
+import { isStandalone } from "@/platform/pwa/install-app";
 
 function subscribe(onChange: () => void) {
   window.addEventListener("storage", onChange);
@@ -23,6 +24,8 @@ export function HomeSwitch() {
     // Signed out since the page loaded (or the token is gone): stop hiding the landing page.
     // Reads storage directly: during hydration `authed` is still the server's `false`.
     if (!isAuthenticated()) delete document.documentElement.dataset.authed;
+    // The installed app is for using the product, not reading about it.
+    if (!authed && !isAuthenticated() && isStandalone()) window.location.replace("/login");
   }, [authed]);
 
   return authed ? <HomeLanding /> : <LandingPage />;

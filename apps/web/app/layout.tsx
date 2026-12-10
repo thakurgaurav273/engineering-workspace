@@ -30,6 +30,9 @@ export const metadata: Metadata = {
   openGraph: { type: "website", siteName: brand.name, locale: "en_IN" },
   twitter: { card: "summary_large_image" },
   formatDetection: { telephone: false, email: false, address: false },
+  // Added to the home screen, the app opens full-screen like a native app (iOS reads these;
+  // Android and desktop read app/manifest.ts).
+  appleWebApp: { capable: true, title: brand.name, statusBarStyle: "default" },
   icons: {
     icon: brand.logoUrl,
     // iOS needs a PNG; the bundled one is used unless a deployment brings its own raster logo.
@@ -38,6 +41,10 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  // On Android the on-screen keyboard shrinks the page instead of covering form fields.
+  interactiveWidget: "resizes-content",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#ffffff" },
     { media: "(prefers-color-scheme: dark)", color: "#0f1017" },

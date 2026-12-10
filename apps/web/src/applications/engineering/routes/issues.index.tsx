@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { usePeople } from "@/applications/engineering/hooks/use-org-members";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Columns3, List, Loader2, Plus, Search, SquareKanban } from "lucide-react";
+import { Columns3, List, Loader2, Mic, Plus, Search, SquareKanban } from "lucide-react";
 import { cn } from "@grovyn/utils";
 import { AppShell } from "@/platform/shell/app-shell";
 import { Button, EmptyState, Kbd, PageBody, PageHeader, Skeleton } from "@grovyn/ui/primitives";
@@ -106,7 +106,9 @@ export function IssuesPage() {
 
   const [createOpen, setCreateOpen] = useState(false);
   const [createDefaults, setCreateDefaults] = useState<CreateIssueDefaults | undefined>();
-  const openCreate = (target: CreateTarget = {}) => {
+  const [createByVoice, setCreateByVoice] = useState(false);
+  const openCreate = (target: CreateTarget = {}, byVoice = false) => {
+    setCreateByVoice(byVoice);
     setCreateDefaults({
       teamId: teamId !== ALL ? teamId : undefined,
       ...target,
@@ -114,6 +116,15 @@ export function IssuesPage() {
     });
     setCreateOpen(true);
   };
+
+  // `?new=voice` (home-screen shortcut) or `?new=1` opens the form once, then drops the param.
+  useEffect(() => {
+    const mode = searchParams.get("new");
+    if (!mode) return;
+    openCreate({}, mode === "voice");
+    setParam("new", null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
 
   // C opens "New issue", as in Linear - unless typing or a dialog is already open.
   useEffect(() => {
@@ -178,9 +189,20 @@ export function IssuesPage() {
         description="Plan and track work: issues, projects and cycles for every team."
         actions={
           !noTeams && (
-            <Button onClick={() => openCreate()}>
-              <Plus className="h-3.5 w-3.5" /> New issue <Kbd>C</Kbd>
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                onClick={() => openCreate({}, true)}
+                aria-label="New issue by voice"
+                title="Say it: “Checkout fails on Safari, assign to Karan, high priority, due Friday”"
+              >
+                <Mic className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">By voice</span>
+              </Button>
+              <Button onClick={() => openCreate()}>
+                <Plus className="h-3.5 w-3.5" /> New issue <Kbd>C</Kbd>
+              </Button>
+            </div>
           )
         }
       />
@@ -412,7 +434,12 @@ export function IssuesPage() {
           </>
         )}
       </PageBody>
-      <CreateIssueDialog open={createOpen} onOpenChange={setCreateOpen} defaults={createDefaults} />
+      <CreateIssueDialog
+        open={createOpen}
+        onOpenChange={setCreateOpen}
+        defaults={createDefaults}
+        startWithVoice={createByVoice}
+      />
     </AppShell>
   );
 }

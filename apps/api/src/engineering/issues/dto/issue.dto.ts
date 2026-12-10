@@ -216,3 +216,18 @@ export class IssueCommentDto {
   @MaxLength(20000)
   body: string;
 }
+
+/** A sentence describing an issue (spoken or typed), for the AI draft step. */
+export class DraftIssueDto {
+  @ApiProperty({ example: "Checkout fails on Safari, assign to Karan, high priority, due Friday" })
+  @IsString()
+  @MinLength(2)
+  @MaxLength(1000)
+  text: string;
+
+  @ApiPropertyOptional({ description: "The user's local date (YYYY-MM-DD), for 'tomorrow' and 'Friday'" })
+  @IsOptional()
+  @IsString()
+  @MaxLength(10)
+  today?: string;
+}
