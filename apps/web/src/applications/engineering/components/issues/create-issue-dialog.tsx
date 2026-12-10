@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import {
   Dialog,
@@ -39,6 +39,9 @@ import {
   StatusPicker,
 } from "./issue-ui";
 import { canAdd, checkLimit, usePlan } from "@/platform/plan/plan";
+import { getStoredAuth } from "@/platform/auth/auth";
+import type { IntentContext, IssueIntent } from "@/applications/engineering/lib/issue-intent";
+import { IssueQuickFill, type AiDraft } from "./issue-quick-fill";
 
 export interface CreateIssueDefaults {
   teamId?: string;
@@ -68,10 +71,13 @@ export function CreateIssueDialog({
   open,
   onOpenChange,
   defaults,
+  startWithVoice = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   defaults?: CreateIssueDefaults;
+  /** Opened from "New issue by voice": the quick-fill bar starts listening. */
+  startWithVoice?: boolean;
 }) {
   const { data: teams = [] } = useTeams();
   const { data: membersPage } = useOrgMembers(open);
@@ -93,7 +99,15 @@ export function CreateIssueDialog({
   const [projectId, setProjectId] = useState<string | null>(null);
   const [cycleId, setCycleId] = useState<string | null>(null);
   const [dueDate, setDueDate] = useState<string | null>(null);
+  const [estimate, setEstimate] = useState<number | undefined>(undefined);
   const [createMore, setCreateMore] = useState(false);
+  // Quick fill (voice or a typed sentence): what the device filled, and what the person has
+  // changed by hand since. The AI step only fills fields in neither set, except that it may
+  // tidy the title and description as long as they're untouched.
+  const deviceFilled = useRef(new Set<string>());
+  const touched = useRef(new Set<string>());
+  const touch = (field: string) => touched.current.add(field);
+  const [quickFillKey, setQuickFillKey] = useState(0);
   // Remounts the editor so "create more" starts from an empty description.
   const [editorKey, setEditorKey] = useState(0);
 
@@ -127,6 +141,10 @@ export function CreateIssueDialog({
     setTitle("");
     setDescription("");
     setEditorKey((k) => k + 1);
+    setEstimate(undefined);
+    deviceFilled.current.clear();
+    touched.current.clear();
+    setQuickFillKey((k) => k + 1);
   };
 
   useEffect(() => {
@@ -165,6 +183,99 @@ export function CreateIssueDialog({
     [labels, labelIds],
   );
   const team = teams.find((t) => t.id === teamId);
+
+  const intentContext = useMemo<IntentContext>(
+    () => ({
+      people,
+      meId: getStoredAuth()?.user?.id ?? null,
+      teams: teams.map((t) => ({ id: t.id, key: t.key, name: t.name })),
+      labels: labels.map((l) => ({ id: l.id, name: l.name })),
+      projects: projects.map((p) => ({ id: p.id, name: p.name })),
+      cycles: cycles.map((c) => ({
+        id: c.id,
+        number: c.number,
+        name: c.name,
+        state: c.state,
+        startsAt: c.startsAt,
+      })),
+    }),
+    // people is rebuilt each render; its source list is what changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [membersPage, teams, labels, projects, cycles],
+  );
+
+  const applyDeviceFill = (i: IssueIntent) => {
+    deviceFilled.current.clear();
+    touched.current.clear();
+    const mark = (f: string) => deviceFilled.current.add(f);
+    setTitle(i.title);
+    mark("title");
+    if (i.description) {
+      setDescription(i.description);
+      setEditorKey((k) => k + 1);
+      mark("description");
+    }
+    if (i.teamId && i.teamId !== teamId) {
+      setTeamId(i.teamId);
+      setStateId(null);
+      setCycleId(null);
+      mark("teamId");
+    }
+    if (i.assigneeId) {
+      setAssigneeId(i.assigneeId);
+      mark("assigneeId");
+    }
+    if (i.priority) {
+      setPriority(i.priority);
+      mark("priority");
+    }
+    if (i.labelIds.length) {
+      setLabelIds((ids) => [...new Set([...ids, ...i.labelIds])]);
+      mark("labelIds");
+    }
+    if (i.projectId) {
+      setProjectId(i.projectId);
+      mark("projectId");
+    }
+    if (i.cycleId) {
+      setCycleId(i.cycleId);
+      mark("cycleId");
+    }
+    if (i.dueDate) {
+      setDueDate(i.dueDate);
+      mark("dueDate");
+    }
+    if (i.estimate !== undefined) {
+      setEstimate(i.estimate);
+      mark("estimate");
+    }
+  };
+
+  const applyAiFill = (d: AiDraft) => {
+    const untouched = (f: string) => !touched.current.has(f);
+    const empty = (f: string) => untouched(f) && !deviceFilled.current.has(f);
+    if (d.title && untouched("title")) setTitle(d.title);
+    if (d.description && untouched("description")) {
+      setDescription(d.description);
+      setEditorKey((k) => k + 1);
+    }
+    if (d.teamId && empty("teamId") && d.teamId !== teamId) {
+      setTeamId(d.teamId);
+      setStateId(null);
+      setCycleId(null);
+    }
+    if (d.assigneeId && empty("assigneeId")) setAssigneeId(d.assigneeId);
+    if (d.priority && empty("priority")) setPriority(d.priority as IssuePriority);
+    if (d.labelIds?.length && untouched("labelIds")) {
+      const add = d.labelIds;
+      setLabelIds((ids) => [...new Set([...ids, ...add])]);
+    }
+    if (d.projectId && empty("projectId")) setProjectId(d.projectId);
+    if (d.cycleId && empty("cycleId")) setCycleId(d.cycleId);
+    if (d.dueDate && empty("dueDate")) setDueDate(d.dueDate);
+    if (d.estimate !== undefined && empty("estimate")) setEstimate(d.estimate);
+  };
+
   const canSubmit = !!teamId && title.trim().length > 0 && !create.isPending;
 
   const submit = () => {
@@ -181,6 +292,7 @@ export function CreateIssueDialog({
         cycleId,
         labelIds,
         dueDate: dueDate ? new Date(dueDate).toISOString() : null,
+        estimate: estimate ?? null,
         parentId: defaults?.parentId ?? null,
       },
       {
@@ -212,7 +324,10 @@ export function CreateIssueDialog({
           <DialogTitle className="flex items-center gap-2 text-[13px] font-medium">
             <select
               value={teamId}
-              onChange={(e) => changeTeam(e.target.value)}
+              onChange={(e) => {
+                touch("teamId");
+                changeTeam(e.target.value);
+              }}
               className="rounded-md border border-border bg-surface px-2 py-1 text-[12px] outline-none"
               aria-label="Team"
             >
@@ -235,10 +350,20 @@ export function CreateIssueDialog({
           </p>
         ) : (
           <div className="space-y-3">
+            <IssueQuickFill
+              context={intentContext}
+              onDeviceFill={applyDeviceFill}
+              onAiFill={applyAiFill}
+              autoStartVoice={startWithVoice && open}
+              resetKey={quickFillKey}
+            />
             <input
-              autoFocus
+              autoFocus={!startWithVoice}
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
+              onChange={(e) => {
+                touch("title");
+                setTitle(e.target.value);
+              }}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.metaKey && !e.ctrlKey) {
                   e.preventDefault();
@@ -253,31 +378,62 @@ export function CreateIssueDialog({
               <MarkdownEditor
                 key={editorKey}
                 value={description}
-                onChange={setDescription}
+                onChange={(v) => {
+                  if (v.trim() !== description.trim()) touch("description");
+                  setDescription(v);
+                }}
                 placeholder="Add description…"
               />
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
               <StatusPicker teamId={teamId} value={state} onChange={(s) => setStateId(s.id)} />
-              <PriorityPicker value={priority} onChange={setPriority} />
+              <PriorityPicker
+                value={priority}
+                onChange={(p) => {
+                  touch("priority");
+                  setPriority(p);
+                }}
+              />
               <AssigneePicker
                 value={people.find((p) => p.id === assigneeId) ?? null}
                 people={people}
-                onChange={setAssigneeId}
+                onChange={(id) => {
+                  touch("assigneeId");
+                  setAssigneeId(id);
+                }}
               />
-              <LabelsPicker teamId={teamId || undefined} value={labelIds} onChange={setLabelIds} />
+              <LabelsPicker
+                teamId={teamId || undefined}
+                value={labelIds}
+                onChange={(ids) => {
+                  touch("labelIds");
+                  setLabelIds(ids);
+                }}
+              />
               <ProjectPicker
                 value={projects.find((p) => p.id === projectId) ?? null}
-                onChange={setProjectId}
+                onChange={(id) => {
+                  touch("projectId");
+                  setProjectId(id);
+                }}
               />
               {cycles.length > 0 && (
                 <CyclePicker
                   value={cycles.find((c) => c.id === cycleId) ?? null}
                   cycles={cycles}
-                  onChange={setCycleId}
+                  onChange={(id) => {
+                    touch("cycleId");
+                    setCycleId(id);
+                  }}
                 />
               )}
-              <DueDateInput value={dueDate} onChange={setDueDate} />
+              <DueDateInput
+                value={dueDate}
+                onChange={(v) => {
+                  touch("dueDate");
+                  setDueDate(v);
+                }}
+              />
               {team && (
                 <PropertyButton disabled className="text-muted-foreground">
                   {team.key}-…

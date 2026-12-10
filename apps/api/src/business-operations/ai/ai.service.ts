@@ -1,14 +1,13 @@
 import {
   BadRequestException,
   Injectable,
-  Logger,
-  ServiceUnavailableException,
 } from '@nestjs/common';
 import { CompanyService } from '../company/company.service';
 import { ClientsService } from '../clients/clients.service';
 import { InvoicesService } from '../invoices/invoices.service';
 import { CreateInvoiceDto, INVOICE_TYPES, InvoiceTypeValue } from '../invoices/dto/create-invoice.dto';
 import { GenerateInvoiceDto } from './dto/generate-invoice.dto';
+import { OrgAiService } from '../../kernel/ai/org-ai.service';
 
 /** GrovynDashboard invoice-type display strings → our InvoiceType enum values. */
 const TYPE_FROM_LABEL: Record<string, InvoiceTypeValue> = {
@@ -53,36 +52,38 @@ export interface InvoiceDraftResult {
  * AI-assisted invoice drafting. Mirrors GrovynDashboard: a single natural-language prompt is
  * turned into a structured draft by an LLM (Hugging Face router, OpenAI-compatible), then
  * normalised into a CreateInvoiceDto. It NEVER computes totals or numbers itself - the parsed
- * draft flows through InvoicesService like any manual draft. Requires HF_API_KEY.
+ * draft flows through InvoicesService like any manual draft. Uses the org's AI (OrgAiService).
  */
 @Injectable()
 export class AiService {
-  private readonly logger = new Logger(AiService.name);
-
   constructor(
     private readonly company: CompanyService,
     private readonly clients: ClientsService,
     private readonly invoices: InvoicesService,
+    private readonly ai: OrgAiService,
   ) {}
 
-  /** Whether the AI integration is configured (surfaced to the UI so it can hide the feature). */
-  isConfigured(): boolean {
-    return !!process.env.HF_API_KEY && process.env.HF_API_KEY.trim() !== '';
+  /** Whether the org has AI (its own key in Settings -> AI, or the platform's), for the UI. */
+  isConfigured(orgId: string): Promise<boolean> {
+    return this.ai.isAvailable(orgId);
   }
 
   async generateInvoiceDraft(orgId: string, dto: GenerateInvoiceDto): Promise<InvoiceDraftResult> {
-    if (!this.isConfigured()) {
-      throw new ServiceUnavailableException(
-        'AI generation is not configured. Set HF_API_KEY in the API environment.',
-      );
-    }
-
     const [company, client] = await Promise.all([
       this.company.getForOrg(orgId),
       this.clients.findOne(dto.clientId, orgId),
     ]);
 
-    const text = await this.callModel(this.buildPrompt(dto.prompt, client, company));
+    const text = await this.ai.complete(orgId, {
+      system:
+        'You are an invoice data extraction assistant. Extract structured invoice details from ' +
+        'the user input and return ONLY valid JSON matching the provided schema. Do not include ' +
+        'any markdown formatting or code blocks.',
+      user: this.buildPrompt(dto.prompt, client, company),
+      maxTokens: 1200,
+      temperature: 0.2,
+      timeoutMs: 30_000,
+    });
     const parsed = this.parse(text);
     const draft = this.toCreateDto(dto.clientId, parsed);
 
@@ -94,54 +95,6 @@ export class AiService {
       result.invoice = await this.invoices.create(orgId, draft);
     }
     return result;
-  }
-
-  // --- Hugging Face router (OpenAI-compatible chat completions) ------------------------------
-
-  private async callModel(userPrompt: string): Promise<string> {
-    const apiKey = process.env.HF_API_KEY!;
-    let model = process.env.HF_MODEL || 'mistralai/Mistral-7B-Instruct-v0.2';
-    if (!model.includes(':')) model = `${model}:featherless-ai`;
-
-    let response: Response;
-    try {
-      response = await fetch('https://router.huggingface.co/v1/chat/completions', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model,
-          messages: [
-            {
-              role: 'system',
-              content:
-                'You are an invoice data extraction assistant. Extract structured invoice ' +
-                'details from the user input and return ONLY valid JSON matching the provided ' +
-                'schema. Do not include any markdown formatting or code blocks.',
-            },
-            { role: 'user', content: userPrompt },
-          ],
-          temperature: 0.2,
-          max_tokens: 800,
-          top_p: 0.95,
-        }),
-      });
-    } catch (err) {
-      this.logger.error(`Hugging Face request failed: ${(err as Error).message}`);
-      throw new ServiceUnavailableException('Could not reach the AI provider.');
-    }
-
-    if (!response.ok) {
-      const errorText = await response.text().catch(() => '');
-      this.logger.error(`Hugging Face API error ${response.status}: ${errorText.slice(0, 300)}`);
-      throw new ServiceUnavailableException(`AI provider error (${response.status}).`);
-    }
-
-    const data = (await response.json()) as {
-      choices?: { message?: { content?: string } }[];
-    };
-    const content = data.choices?.[0]?.message?.content;
-    if (!content) throw new BadRequestException('AI provider returned an empty response.');
-    return content;
   }
 
   // --- Prompt + parsing ---------------------------------------------------------------------

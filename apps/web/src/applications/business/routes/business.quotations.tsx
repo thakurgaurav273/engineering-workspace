@@ -214,7 +214,7 @@ export function QuotationsPage() {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-[13px]">
+              <table className="w-full min-w-[640px] whitespace-nowrap text-[13px]">
                 <thead>
                   <tr className="border-b border-border text-left text-[11px] uppercase tracking-wide text-muted-foreground">
                     <th className="px-4 py-2.5 font-medium">Number</th>

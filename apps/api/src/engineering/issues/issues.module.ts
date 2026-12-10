@@ -16,6 +16,7 @@ import { ProjectsService } from "./projects.service";
 import { CyclesService } from "./cycles.service";
 import { LabelsService } from "./labels.service";
 import { StatesService } from "./states.service";
+import { IssueDraftService } from "./issue-draft.service";
 
 @Module({
   // GoalsModule: linked goals are re-measured when issues move.
@@ -29,6 +30,15 @@ import { StatesService } from "./states.service";
     IssueStatesController,
     IssuesController,
   ],
-  providers: [IssueAccess, IssuesService, TeamsService, ProjectsService, CyclesService, LabelsService, StatesService],
+  providers: [
+    IssueAccess,
+    IssuesService,
+    TeamsService,
+    ProjectsService,
+    CyclesService,
+    LabelsService,
+    StatesService,
+    IssueDraftService,
+  ],
 })
 export class IssuesModule {}

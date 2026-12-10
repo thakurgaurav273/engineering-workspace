@@ -20,6 +20,7 @@ import { brand } from "@/shared/lib/brand";
 import { PlanSection } from "@/platform/plan/plan-section";
 import { AuditLogSection } from "@/platform/plan/audit-log-section";
 import { RolesSection } from "@/platform/plan/roles-section";
+import { AiSettingsSection } from "@/platform/ai/ai-settings-section";
 import { hasFeature, upgradeHref, usePlan } from "@/platform/plan/plan";
 
 interface UserPreference {
@@ -53,6 +54,7 @@ const sections = [
   { id: "plan", label: "Plan and usage" },
   { id: "roles", label: "Roles" },
   { id: "app-access", label: "App Access" },
+  { id: "ai", label: "AI" },
   { id: "audit", label: "Audit log" },
   { id: "administration", label: "Administration" },
 ] as const;
@@ -70,7 +72,7 @@ export function SettingsPage() {
 
   const isOwnerOrAdmin = me?.role === "OWNER" || me?.role === "ADMIN";
   const isOwner = me?.role === "OWNER";
-  const adminOnlySectionIds: (typeof sections)[number]["id"][] = ["plan", "roles", "app-access", "audit", "administration"];
+  const adminOnlySectionIds: (typeof sections)[number]["id"][] = ["plan", "roles", "app-access", "ai", "audit", "administration"];
   const ownerOnlySectionIds: (typeof sections)[number]["id"][] = ["organization"];
   const visibleSections = sections.filter((s) => {
     if (ownerOnlySectionIds.includes(s.id)) return isOwner;
@@ -138,12 +140,14 @@ export function SettingsPage() {
         description={`Manage your profile, preferences, and how ${brand.name} works for you.`}
       />
       <PageBody className="grid grid-cols-1 gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
-        <nav className="space-y-0.5">
+        {/* Phones and tablets: one scrollable row, so the section opens right below it. */}
+        <nav className="-mx-4 flex gap-1 overflow-x-auto px-4 pb-1 [scrollbar-width:none] lg:mx-0 lg:block lg:space-y-0.5 lg:overflow-visible lg:px-0 lg:pb-0">
           {visibleSections.map((s) => (
             <button
               key={s.id}
               onClick={() => setActive(s.id)}
-              className={`w-full text-left px-3 py-2 rounded-md text-[13px] transition-colors ${active === s.id ? "bg-accent text-foreground font-medium" : "text-muted-foreground hover:text-foreground hover:bg-accent/60"}`}
+              aria-current={active === s.id ? "page" : undefined}
+              className={`shrink-0 whitespace-nowrap text-left px-3 py-2 rounded-md text-[13px] transition-colors lg:w-full ${active === s.id ? "bg-accent text-foreground font-medium" : "text-muted-foreground hover:text-foreground hover:bg-accent/60"}`}
             >
               {s.label}
             </button>
@@ -287,6 +291,7 @@ export function SettingsPage() {
           {active === "plan" && isOwnerOrAdmin && <PlanSection />}
           {active === "roles" && isOwnerOrAdmin && <RolesSection />}
           {active === "app-access" && isOwnerOrAdmin && <AppAccessSection />}
+          {active === "ai" && isOwnerOrAdmin && <AiSettingsSection />}
           {active === "audit" && isOwnerOrAdmin && <AuditLogSection />}
           {active === "administration" && isOwnerOrAdmin && <AdministrationSection />}
         </div>

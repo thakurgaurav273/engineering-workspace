@@ -74,6 +74,11 @@ model Organization {
   projects                  Project[]
   cycles                    Cycle[]
   customRoles               AuthzRole[]
+  /// Settings -> AI. Off = no AI calls for this org at all, even with the platform's key.
+  aiEnabled                 Boolean                @default(true)
+  /// The provider (AiProviderId) used for AI features; null = the platform default, if any.
+  aiProvider                String?
+  aiKeys                    OrgAiKey[]
 }
 
 model User {
@@ -1540,4 +1545,24 @@ enum DocumentTemplateStatus {
   DRAFT
   PUBLISHED
   ARCHIVED
+}
+
+/// An organization's own key for an AI provider (Settings -> AI). The key is stored encrypted
+/// (AES-256-GCM, bound to org + provider; see common/utils/secret-box.ts) and is never returned
+/// by the API: only `keyHint` (last 4 characters) is.
+model OrgAiKey {
+  id           String       @id @default(cuid())
+  orgId        String
+  /// AiProviderId: openai | anthropic | gemini | groq | openrouter | mistral | huggingface
+  provider     String
+  encryptedKey String
+  keyHint      String
+  model        String?
+  verifiedAt   DateTime?
+  createdById  String?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  org          Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@unique([orgId, provider])
 }

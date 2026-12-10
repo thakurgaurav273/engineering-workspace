@@ -224,7 +224,7 @@ export function RecognitionPage() {
   const items = feed?.data ?? [];
 
   return (
-    <AppShell right={recognizePanel}>
+    <AppShell right={recognizePanel} rightFirst>
       <PageHeader
         title="Recognition"
         description="A quiet, thoughtful way to appreciate great work."

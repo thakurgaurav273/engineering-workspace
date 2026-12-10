@@ -25,7 +25,7 @@ export class AiController {
   @RequirePermission('business-operations:invoice:read')
   async status(@CurrentUser() user: Principal) {
     // `allowed` = the org's plan includes AI drafts; the UI shows the button only when both hold.
-    return { configured: this.ai.isConfigured(), allowed: await this.plans.has(user.orgId!, 'aiInvoiceDrafts') };
+    return { configured: await this.ai.isConfigured(user.orgId!), allowed: await this.plans.has(user.orgId!, 'aiInvoiceDrafts') };
   }
 
   @Post('invoices')

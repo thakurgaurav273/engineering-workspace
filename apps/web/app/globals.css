@@ -205,3 +205,17 @@
 .ol-prose a { color: #0f766e; text-decoration: underline; }
 .ol-prose table { border-collapse: collapse; width: 100%; }
 .ol-prose td { padding: 3px 0; }
+
+/* Phones: form fields at 16px so iOS Safari doesn't zoom the page on focus (it zooms for
+   anything smaller). Unlayered on purpose, so it wins over the text-[13px] utilities. */
+@media (max-width: 639px) and (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
+}
