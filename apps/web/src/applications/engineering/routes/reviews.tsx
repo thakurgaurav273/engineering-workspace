@@ -25,6 +25,8 @@ import {
   type ReviewTextField,
   type ReviewType,
 } from "@/applications/engineering/lib/reviews";
+import { hasFeature, usePlan } from "@/platform/plan/plan";
+import { HistoryNotice } from "@/platform/plan/plan-locked";
 
 const EMPTY_VALUES: Record<ReviewTextField, string> = {
   wins: "",
@@ -116,7 +118,9 @@ export function ReviewsPage() {
   const managerSubjects: Report[] = isAdmin
     ? (orgPeople?.data ?? []).filter((p) => p.id !== myId)
     : reports;
-  const canManagerReview = managerSubjects.length > 0;
+  const { data: plan } = usePlan();
+  const managerReviewsOnPlan = hasFeature(plan, "managerReviews");
+  const canManagerReview = managerSubjects.length > 0 && managerReviewsOnPlan;
 
   const { data: mineData, isLoading: mineLoading } = useQuery<Paginated<ReviewItem>>({
     queryKey: ["reviews", "mine"],
@@ -229,7 +233,8 @@ export function ReviewsPage() {
                 >
                   <option value="self">Self review</option>
                   <option value="manager" disabled={!canManagerReview}>
-                    Manager review{!canManagerReview ? " (no reports)" : ""}
+                    Manager review
+                    {!managerReviewsOnPlan ? " (Team plan)" : !canManagerReview ? " (no reports)" : ""}
                   </option>
                 </select>
               </div>
@@ -379,6 +384,7 @@ export function ReviewsPage() {
             </Card>
           ))
         )}
+        <HistoryNotice what="reviews" />
       </PageBody>
     </AppShell>
   );

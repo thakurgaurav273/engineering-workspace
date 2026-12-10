@@ -17,6 +17,10 @@ import { notificationsApi, type NotificationPreferences } from "@/shared/lib/not
 import { useApplication } from "@/platform/registry/application-context";
 import { LAUNCHER_KEY } from "@/platform/registry/landing";
 import { brand } from "@/shared/lib/brand";
+import { PlanSection } from "@/platform/plan/plan-section";
+import { AuditLogSection } from "@/platform/plan/audit-log-section";
+import { RolesSection } from "@/platform/plan/roles-section";
+import { hasFeature, upgradeHref, usePlan } from "@/platform/plan/plan";
 
 interface UserPreference {
   timezone: string;
@@ -46,7 +50,10 @@ const sections = [
   { id: "appearance", label: "Appearance" },
   { id: "notifications", label: "Notifications" },
   { id: "organization", label: "Organization" },
+  { id: "plan", label: "Plan and usage" },
+  { id: "roles", label: "Roles" },
   { id: "app-access", label: "App Access" },
+  { id: "audit", label: "Audit log" },
   { id: "administration", label: "Administration" },
 ] as const;
 
@@ -63,7 +70,7 @@ export function SettingsPage() {
 
   const isOwnerOrAdmin = me?.role === "OWNER" || me?.role === "ADMIN";
   const isOwner = me?.role === "OWNER";
-  const adminOnlySectionIds: (typeof sections)[number]["id"][] = ["app-access", "administration"];
+  const adminOnlySectionIds: (typeof sections)[number]["id"][] = ["plan", "roles", "app-access", "audit", "administration"];
   const ownerOnlySectionIds: (typeof sections)[number]["id"][] = ["organization"];
   const visibleSections = sections.filter((s) => {
     if (ownerOnlySectionIds.includes(s.id)) return isOwner;
@@ -277,7 +284,10 @@ export function SettingsPage() {
           )}
 
           {active === "organization" && isOwner && <OrganizationSection />}
+          {active === "plan" && isOwnerOrAdmin && <PlanSection />}
+          {active === "roles" && isOwnerOrAdmin && <RolesSection />}
           {active === "app-access" && isOwnerOrAdmin && <AppAccessSection />}
+          {active === "audit" && isOwnerOrAdmin && <AuditLogSection />}
           {active === "administration" && isOwnerOrAdmin && <AdministrationSection />}
         </div>
       </PageBody>
@@ -622,13 +632,31 @@ function OrganizationSection() {
  * any attempt by a non-super-admin to reach another org. Members never see this section.
  */
 function AppAccessSection() {
+  const { data: plan } = usePlan();
   return (
     <div className="space-y-4">
       <CardHeader
         title="App Access"
         subtitle="Grant or revoke each application per member of your organization. A member sees an app in their launcher only when it's granted here."
       />
-      <AppAccessMatrix />
+      {hasFeature(plan, "appAccess") ? (
+        <AppAccessMatrix />
+      ) : (
+        <Card>
+          <div className="flex flex-wrap items-center justify-between gap-3 p-6">
+            <div className="text-[13px] text-muted-foreground">
+              Everyone in your organization can use every app included in your plan. Choosing apps per person is
+              on the Business plan.
+            </div>
+            <a
+              href={upgradeHref("BUSINESS")}
+              className="rounded-md bg-foreground px-3 py-1.5 text-[12.5px] font-semibold text-background hover:opacity-90"
+            >
+              Upgrade to Business
+            </a>
+          </div>
+        </Card>
+      )}
     </div>
   );
 }

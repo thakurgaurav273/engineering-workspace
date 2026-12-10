@@ -9,10 +9,13 @@ import { QuotationsService } from './quotations.service';
 import { CreateQuotationDto } from './dto/create-quotation.dto';
 import { UpdateQuotationDto } from './dto/update-quotation.dto';
 import { ListQuotationsDto } from './dto/list-quotations.dto';
+import { RequiresPlan } from '../../kernel/plans/plan-feature.decorator';
+import { Audited } from '../../kernel/audit/audited.decorator';
 
 type Principal = { orgId?: string };
 
 @UseGuards(JwtAuthGuard)
+@RequiresPlan('business')
 @Controller('business/quotations')
 export class QuotationsController {
   constructor(private readonly quotations: QuotationsService) {}
@@ -64,6 +67,7 @@ export class QuotationsController {
   @UseGuards(RolesGuard)
   @Roles('OWNER', 'ADMIN')
   @RequirePermission('business-operations:quotation:write')
+  @Audited('quotation.send', { targetType: 'quotation' })
   send(@CurrentUser() user: Principal, @Param('id') id: string) {
     return this.quotations.send(id, user.orgId!);
   }
@@ -80,6 +84,7 @@ export class QuotationsController {
   @UseGuards(RolesGuard)
   @Roles('OWNER', 'ADMIN')
   @RequirePermission('business-operations:quotation:write')
+  @Audited('quotation.cancel', { targetType: 'quotation' })
   cancel(@CurrentUser() user: Principal, @Param('id') id: string) {
     return this.quotations.cancel(id, user.orgId!);
   }
@@ -96,6 +101,7 @@ export class QuotationsController {
   @UseGuards(RolesGuard)
   @Roles('OWNER', 'ADMIN')
   @RequirePermission('business-operations:quotation:write')
+  @Audited('quotation.delete', { targetType: 'quotation' })
   remove(@CurrentUser() user: Principal, @Param('id') id: string) {
     return this.quotations.remove(id, user.orgId!);
   }

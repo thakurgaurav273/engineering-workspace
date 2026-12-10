@@ -1,16 +1,19 @@
 import { Injectable, CanActivate, ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { ShadowAuthService } from '../../kernel/authorization/shadow-auth.service';
+import { CustomRolesService } from '../../kernel/authorization/custom-roles/custom-roles.service';
 import {
   PERMISSION_KEY,
   PermissionRequirement,
 } from '../../kernel/authorization/require-permission.decorator';
+import { ROLES_KEY } from './roles.key';
 
-export const ROLES_KEY = 'roles';
+export { ROLES_KEY };
 
 /**
- * Authoritative role-based guard. Unchanged behavior - still returns
- * `requiredRoles.includes(user.role)`. It additionally hands the decision to the PDP shadow
+ * Authoritative role-based guard: allows when `requiredRoles.includes(user.role)`. When that
+ * fails and the endpoint declares @RequirePermission, an organization's custom roles (Business
+ * plan) can still let a member through if one of their roles grants that permission. It additionally hands the decision to the PDP shadow
  * harness: a synchronous role-parity check and, when the endpoint declares
  * @RequirePermission, a fire-and-forget permission comparison. Neither can change the
  * returned result (both no-op unless the `authz.shadow` flag is on).
@@ -20,9 +23,10 @@ export class RolesGuard implements CanActivate {
   constructor(
     private reflector: Reflector,
     private shadow: ShadowAuthService,
+    private customRoles: CustomRolesService,
   ) {}
 
-  canActivate(context: ExecutionContext): boolean {
+  async canActivate(context: ExecutionContext): Promise<boolean> {
     const requiredRoles = this.reflector.getAllAndOverride<string[]>(ROLES_KEY, [
       context.getHandler(),
       context.getClass(),
@@ -52,6 +56,9 @@ export class RolesGuard implements CanActivate {
       void this.shadow.evaluatePermission({ ...shadowCtx, requirement });
     }
 
-    return allow;
+    if (allow) return true;
+    // Custom roles only extend org roles; a super admin acting on a tenant already passes above.
+    if (!requirement || !user?.role || user?.actingAsOrgId) return false;
+    return this.customRoles.allows(user, requirement);
   }
 }

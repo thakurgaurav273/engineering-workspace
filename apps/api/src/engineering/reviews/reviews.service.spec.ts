@@ -12,7 +12,7 @@ describe('ReviewsService - notification hooks', () => {
       weeklyReview: { findUnique: jest.fn(), findFirst: jest.fn(), create: jest.fn(), update: jest.fn() },
     };
     notifications = { notify: jest.fn() };
-    service = new ReviewsService(prisma, notifications);
+    service = new ReviewsService(prisma, notifications, { historyCutoff: jest.fn().mockResolvedValue(null), has: jest.fn().mockResolvedValue(true), assertFeature: jest.fn(), assertCanAdd: jest.fn() } as any);
   });
 
   describe('create', () => {

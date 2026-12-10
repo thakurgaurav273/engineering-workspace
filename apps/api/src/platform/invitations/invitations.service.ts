@@ -12,6 +12,8 @@ import { PrismaService } from '@/prisma/prisma.service';
 import { MailService } from '@/platform/mail/mail.service';
 import { AppAccessService } from '@/kernel/app-access/app-access.service';
 import { CreateInvitationDto } from './dto/create-invitation.dto';
+import { frontendUrl } from '@/common/origins';
+import { PlanService } from '@/kernel/plans/plan.service';
 
 const INVITE_EXPIRY_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -23,6 +25,7 @@ export class InvitationsService {
     private prisma: PrismaService,
     private mail: MailService,
     private appAccess: AppAccessService,
+    private plans: PlanService,
   ) {}
 
   private invitationSelect = {
@@ -49,6 +52,9 @@ export class InvitationsService {
       where: { orgId, email: dto.email, status: 'pending' },
     });
     if (existingPending) throw new ConflictException('An invitation is already pending for this email');
+
+    // A pending invitation holds a seat, so check before sending it.
+    await this.plans.assertCanAdd(orgId, 'people');
 
     const role = dto.role ?? Role.MEMBER;
     const existingUser = await this.prisma.user.findUnique({ where: { email: dto.email } });
@@ -104,7 +110,7 @@ export class InvitationsService {
       return inv;
     });
 
-    const acceptUrl = `${process.env.FRONTEND_URL || 'http://localhost:5173'}/accept-invite?token=${token}`;
+    const acceptUrl = `${frontendUrl()}/accept-invite?token=${token}`;
     const inviterName = inviter ? `${inviter.firstName} ${inviter.lastName}` : 'A teammate';
     await this.mail.sendInviteEmail(dto.email, acceptUrl, org?.name ?? 'their organization', inviterName);
 
@@ -162,6 +168,9 @@ export class InvitationsService {
     if (invitation.expiresAt < new Date()) {
       throw new BadRequestException('Invitation has expired');
     }
+    // This invitation already counts as a seat; refuse only if the org is now over its limit
+    // (e.g. it moved to a smaller plan after the invite went out).
+    await this.plans.assertCanAdd(invitation.orgId, 'people', 0);
 
     const existingUser = await this.prisma.user.findUnique({ where: { email: invitation.email } });
 

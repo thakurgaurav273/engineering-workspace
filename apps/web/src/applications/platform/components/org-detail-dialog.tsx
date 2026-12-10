@@ -23,6 +23,7 @@ import {
 import { toast } from "sonner";
 import { toastError } from "@/shared/lib/errors";
 import { api } from "@/shared/lib/api";
+import { PLAN_NAMES, type PlanKey } from "@/platform/plan/plan";
 
 // Shared detail + edit + lifecycle view for a tenant/organization, opened from the Tenants and
 // Organizations directories. SUPER_ADMIN only (backend enforced). Suspending a tenant blocks its
@@ -33,6 +34,9 @@ interface OrgDetail {
   name: string;
   slug: string;
   status: "ACTIVE" | "SUSPENDED";
+  plan: PlanKey;
+  billingCycle: "MONTHLY" | "YEARLY" | null;
+  planRenewsAt: string | null;
   description: string | null;
   logoUrl: string | null;
   createdAt: string;
@@ -87,6 +91,35 @@ export function OrgDetailDialog({ orgId, onClose }: { orgId: string | null; onCl
     onError: (e: unknown) => toastError(e, "Couldn't change status"),
   });
 
+  // Plan: upgrades are agreed by email, then switched here. Takes effect immediately.
+  const [plan, setPlan] = useState<PlanKey>("FREE");
+  const [cycle, setCycle] = useState<"MONTHLY" | "YEARLY">("MONTHLY");
+  const [renewsAt, setRenewsAt] = useState("");
+  useEffect(() => {
+    if (org) {
+      setPlan(org.plan ?? "FREE");
+      setCycle(org.billingCycle ?? "MONTHLY");
+      setRenewsAt(org.planRenewsAt ? org.planRenewsAt.slice(0, 10) : "");
+    }
+  }, [org]);
+  const planMutation = useMutation({
+    mutationFn: () =>
+      api.patch(`/platform/organizations/${orgId}/plan`, {
+        plan,
+        ...(plan !== "FREE" && { billingCycle: cycle, ...(renewsAt && { renewsAt }) }),
+      }),
+    onSuccess: () => {
+      invalidate();
+      toast.success(`Plan set to ${PLAN_NAMES[plan]}`);
+    },
+    onError: (e: unknown) => toastError(e, "Couldn't change the plan"),
+  });
+  const planDirty =
+    !!org &&
+    (plan !== org.plan ||
+      (plan !== "FREE" &&
+        (cycle !== (org.billingCycle ?? "MONTHLY") || renewsAt !== (org.planRenewsAt?.slice(0, 10) ?? ""))));
+
   const dirty = !!org && (name.trim() !== (org.name ?? "") || description.trim() !== (org.description ?? ""));
   const suspended = org?.status === "SUSPENDED";
 
@@ -108,6 +141,7 @@ export function OrgDetailDialog({ orgId, onClose }: { orgId: string | null; onCl
             <div className="space-y-4">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge tone={suspended ? "warning" : "success"}>{suspended ? "Suspended" : "Active"}</Badge>
+                <Badge tone="info">{PLAN_NAMES[org.plan ?? "FREE"]}</Badge>
                 <Badge tone="neutral"><Users className="h-3 w-3" />{org.memberCount} members</Badge>
                 <Badge tone="neutral"><Package className="h-3 w-3" />{org.appCount} apps</Badge>
                 <span className="text-[12px] text-muted-foreground">
@@ -123,6 +157,27 @@ export function OrgDetailDialog({ orgId, onClose }: { orgId: string | null; onCl
                   onChange={(e) => setName(e.target.value)}
                   className="w-full rounded-md border border-border bg-background px-3 py-2 text-[13px] outline-none focus:border-ring focus:ring-2 focus:ring-ring/20"
                 />
+              </div>
+              <div className="rounded-lg border border-border p-3">
+                <div className="mb-2 text-[12px] font-medium text-muted-foreground">Plan</div>
+                <div className="grid grid-cols-3 gap-2">
+                  <select aria-label="Plan" value={plan} onChange={(e) => setPlan(e.target.value as PlanKey)} className="w-full rounded-md border border-border bg-background px-3 py-2 text-[13px] outline-none focus:border-ring focus:ring-2 focus:ring-ring/20">
+                    {(Object.keys(PLAN_NAMES) as PlanKey[]).map((k) => (
+                      <option key={k} value={k}>{PLAN_NAMES[k]}</option>
+                    ))}
+                  </select>
+                  <select aria-label="Billing" value={cycle} disabled={plan === "FREE"} onChange={(e) => setCycle(e.target.value as "MONTHLY" | "YEARLY")} className="w-full rounded-md border border-border bg-background px-3 py-2 text-[13px] outline-none focus:border-ring focus:ring-2 focus:ring-ring/20">
+                    <option value="MONTHLY">Monthly</option>
+                    <option value="YEARLY">Yearly</option>
+                  </select>
+                  <input aria-label="Paid until" type="date" value={renewsAt} disabled={plan === "FREE"} onChange={(e) => setRenewsAt(e.target.value)} className="w-full rounded-md border border-border bg-background px-3 py-2 text-[13px] outline-none focus:border-ring focus:ring-2 focus:ring-ring/20" />
+                </div>
+                <div className="mt-2 flex items-center justify-between gap-2">
+                  <span className="text-[11.5px] text-muted-foreground">Applies immediately. Nothing is deleted on a downgrade.</span>
+                  <Button size="sm" variant="secondary" disabled={!planDirty || planMutation.isPending} onClick={() => planMutation.mutate()}>
+                    {planMutation.isPending ? "Saving…" : "Change plan"}
+                  </Button>
+                </div>
               </div>
               <div>
                 <label htmlFor="od-desc" className="mb-1 block text-[12px] font-medium text-muted-foreground">Description</label>

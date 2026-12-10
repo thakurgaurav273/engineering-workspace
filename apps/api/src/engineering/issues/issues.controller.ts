@@ -14,6 +14,7 @@ import { CreateProjectDto, ListProjectsDto, UpdateProjectDto } from "./dto/proje
 import { CompleteCycleDto, CreateCycleDto, UpdateCycleDto } from "./dto/cycle.dto";
 import { CreateLabelDto, UpdateLabelDto } from "./dto/label.dto";
 import { CreateStateDto, DeleteStateDto, UpdateStateDto } from "./dto/state.dto";
+import { Audited } from "../../kernel/audit/audited.decorator";
 
 // The sub-resource controllers below are registered ahead of IssuesController in
 // IssuesModule so `issues/teams` etc. aren't swallowed by its `issues/:id` routes.
@@ -33,6 +34,7 @@ export class IssueTeamsController {
 
   @Post()
   @ApiOperation({ summary: "Create a team (org admin) - the creator becomes its lead" })
+  @Audited("team.create", { targetType: "team", target: "result", fields: ["name", "key"] })
   create(@CurrentUser() user: JwtPayload, @Body() dto: CreateTeamDto) {
     return this.teams.create(user, dto);
   }
@@ -48,21 +50,25 @@ export class IssueTeamsController {
   }
 
   @Patch(":id/archive")
+  @Audited("team.archive", { targetType: "team" })
   archive(@Param("id") id: string, @CurrentUser() user: JwtPayload) {
     return this.teams.setArchived(id, user, true);
   }
 
   @Patch(":id/unarchive")
+  @Audited("team.unarchive", { targetType: "team" })
   unarchive(@Param("id") id: string, @CurrentUser() user: JwtPayload) {
     return this.teams.setArchived(id, user, false);
   }
 
   @Post(":id/members")
+  @Audited("team.member.add", { targetType: "team", fields: ["userId", "role"] })
   addMember(@Param("id") id: string, @CurrentUser() user: JwtPayload, @Body() dto: AddTeamMemberDto) {
     return this.teams.addMember(id, user, dto);
   }
 
   @Delete(":id/members/:userId")
+  @Audited("team.member.remove", { targetType: "team" })
   removeMember(@Param("id") id: string, @Param("userId") userId: string, @CurrentUser() user: JwtPayload) {
     return this.teams.removeMember(id, userId, user);
   }

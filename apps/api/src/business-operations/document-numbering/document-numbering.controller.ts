@@ -16,6 +16,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequirePermission } from '../../kernel/authorization/require-permission.decorator';
 import { DocumentNumberingService } from './document-numbering.service';
 import { UpdateDocumentNumberingDto } from './dto/update-document-numbering.dto';
+import { RequiresPlan } from '../../kernel/plans/plan-feature.decorator';
 
 type Principal = { orgId?: string };
 
@@ -24,6 +25,7 @@ type Principal = { orgId?: string };
  * OWNER/ADMIN. Future document modules call DocumentNumberingService.next() directly.
  */
 @UseGuards(JwtAuthGuard)
+@RequiresPlan('business')
 @Controller('business/document-numbering')
 export class DocumentNumberingController {
   constructor(private readonly numbering: DocumentNumberingService) {}

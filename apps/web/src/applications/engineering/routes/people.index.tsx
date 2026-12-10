@@ -25,6 +25,7 @@ import { Search, SlidersHorizontal, Plus, X, Loader2 } from "lucide-react";
 import { type Status, statusLabel } from "@grovyn/types";
 import { brand } from "@/shared/lib/brand";
 import { UrlIntent } from "@/shared/components/url-intent";
+import { checkLimit, usePlan } from "@/platform/plan/plan";
 
 
 interface LeaderboardEntry {
@@ -91,9 +92,10 @@ export function PeoplePage() {
   const currentUser = me ?? getStoredAuth()?.user;
   const canInvite = currentUser?.role === "OWNER" || currentUser?.role === "ADMIN";
   // Sidebar "+" beside People links here with ?invite=1.
+  const { data: plan } = usePlan();
   const openInvite = useCallback(() => {
-    if (canInvite) setShowInvite(true);
-  }, [canInvite]);
+    if (canInvite && checkLimit(plan, "people")) setShowInvite(true);
+  }, [canInvite, plan]);
 
   const debouncedQ = useDebouncedValue(q, 300);
 
@@ -184,7 +186,7 @@ export function PeoplePage() {
           <>
             <FiltersPanel statuses={statusFilter} onChange={setStatusFilter} />
             {canInvite && (
-              <Button onClick={() => setShowInvite((v) => !v)}>
+              <Button onClick={() => (showInvite ? setShowInvite(false) : openInvite())}>
                 <Plus className="h-3.5 w-3.5" />
                 Invite
               </Button>

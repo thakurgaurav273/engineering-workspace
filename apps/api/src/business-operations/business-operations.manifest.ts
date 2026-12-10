@@ -22,6 +22,7 @@ export const BUSINESS_OPERATIONS_MANIFEST: ApplicationManifest = {
   version: '0.1.0',
   owner: 'Business Operations',
   featureFlag: 'business-operations',
+  planFeature: 'business',
   requiresSuperAdmin: false,
   minimumPlatformRole: null,
   status: ApplicationStatus.EXPERIMENTAL,

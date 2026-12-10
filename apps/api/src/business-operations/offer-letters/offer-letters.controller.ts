@@ -9,10 +9,13 @@ import { OfferLettersService } from './offer-letters.service';
 import { CreateOfferLetterDto } from './dto/create-offer-letter.dto';
 import { UpdateOfferLetterDto } from './dto/update-offer-letter.dto';
 import { ListOfferLettersDto } from './dto/list-offer-letters.dto';
+import { RequiresPlan } from '../../kernel/plans/plan-feature.decorator';
+import { Audited } from '../../kernel/audit/audited.decorator';
 
 type Principal = { orgId?: string };
 
 @UseGuards(JwtAuthGuard)
+@RequiresPlan('business')
 @Controller('business/offer-letters')
 export class OfferLettersController {
   constructor(private readonly offers: OfferLettersService) {}
@@ -64,6 +67,7 @@ export class OfferLettersController {
   @UseGuards(RolesGuard)
   @Roles('OWNER', 'ADMIN')
   @RequirePermission('business-operations:offer-letter:send')
+  @Audited('offer-letter.send', { targetType: 'offer-letter' })
   send(@CurrentUser() user: Principal, @Param('id') id: string) {
     return this.offers.send(id, user.orgId!);
   }
@@ -88,6 +92,7 @@ export class OfferLettersController {
   @UseGuards(RolesGuard)
   @Roles('OWNER', 'ADMIN')
   @RequirePermission('business-operations:offer-letter:write')
+  @Audited('offer-letter.cancel', { targetType: 'offer-letter' })
   cancel(@CurrentUser() user: Principal, @Param('id') id: string) {
     return this.offers.cancel(id, user.orgId!);
   }
@@ -104,6 +109,7 @@ export class OfferLettersController {
   @UseGuards(RolesGuard)
   @Roles('OWNER', 'ADMIN')
   @RequirePermission('business-operations:offer-letter:write')
+  @Audited('offer-letter.delete', { targetType: 'offer-letter' })
   remove(@CurrentUser() user: Principal, @Param('id') id: string) {
     return this.offers.remove(id, user.orgId!);
   }

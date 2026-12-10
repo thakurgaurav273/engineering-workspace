@@ -54,6 +54,46 @@ export class AuditService {
     return { rows, total };
   }
 
+  /**
+   * One organization's audit trail, newest first, with the actor's name resolved (the row only
+   * keeps ids so it survives a user being deleted).
+   */
+  async listForOrg(orgId: string, params: { page: number; limit: number; action?: string }) {
+    const where: Prisma.AuditLogWhereInput = { orgId, ...(params.action ? { action: params.action } : {}) };
+    const [rows, total] = await Promise.all([
+      this.prisma.auditLog.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip: (params.page - 1) * params.limit,
+        take: params.limit,
+      }),
+      this.prisma.auditLog.count({ where }),
+    ]);
+    const actorIds = [...new Set(rows.map((r) => r.actorId).filter((id): id is string => !!id))];
+    const actors = actorIds.length
+      ? await this.prisma.user.findMany({
+          where: { id: { in: actorIds } },
+          select: { id: true, firstName: true, lastName: true, avatarUrl: true },
+        })
+      : [];
+    const byId = new Map(actors.map((a) => [a.id, a]));
+    return {
+      rows: rows.map((r) => ({ ...r, actor: r.actorId ? (byId.get(r.actorId) ?? null) : null })),
+      total,
+    };
+  }
+
+  /** Distinct action keys in one organization's trail - the filter dropdown. */
+  async actionsForOrg(orgId: string): Promise<string[]> {
+    const rows = await this.prisma.auditLog.findMany({
+      where: { orgId },
+      distinct: ['action'],
+      select: { action: true },
+      orderBy: { action: 'asc' },
+    });
+    return rows.map((r) => r.action);
+  }
+
   /** Distinct action keys currently present - powers the filter dropdown. */
   async actions(): Promise<string[]> {
     const rows = await this.prisma.auditLog.findMany({

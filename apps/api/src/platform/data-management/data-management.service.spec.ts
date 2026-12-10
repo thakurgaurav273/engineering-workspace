@@ -15,7 +15,12 @@ describe('DataManagementService', () => {
       $transaction: jest.fn((ops: Promise<unknown>[]) => Promise.all(ops)),
     };
 
-    service = new DataManagementService(prisma);
+    service = new DataManagementService(prisma, {
+      // Paid-plan behaviour: from/to pass straight through.
+      historyRange: jest.fn(async (_org: string, from?: string, to?: string) =>
+        from || to ? { ...(from && { gte: new Date(from) }), ...(to && { lte: new Date(to) }) } : undefined,
+      ),
+    } as any);
   });
 
   describe('listCheckIns', () => {

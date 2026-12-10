@@ -7,10 +7,13 @@ import { RequirePermission } from '../../kernel/authorization/require-permission
 import { PaymentsService } from './payments.service';
 import { CreatePaymentDto } from './dto/create-payment.dto';
 import { ListPaymentsDto } from './dto/list-payments.dto';
+import { RequiresPlan } from '../../kernel/plans/plan-feature.decorator';
+import { Audited } from '../../kernel/audit/audited.decorator';
 
 type Principal = { orgId?: string };
 
 @UseGuards(JwtAuthGuard)
+@RequiresPlan('business')
 @Controller('business/payments')
 export class PaymentsController {
   constructor(private readonly payments: PaymentsService) {}
@@ -31,6 +34,7 @@ export class PaymentsController {
   @UseGuards(RolesGuard)
   @Roles('OWNER', 'ADMIN')
   @RequirePermission('business-operations:payment:write')
+  @Audited('payment.record', { targetType: 'payment', target: 'result', fields: ['invoiceId', 'amount', 'method'] })
   create(@CurrentUser() user: Principal, @Body() dto: CreatePaymentDto) {
     return this.payments.create(user.orgId!, dto);
   }
@@ -39,6 +43,7 @@ export class PaymentsController {
   @UseGuards(RolesGuard)
   @Roles('OWNER', 'ADMIN')
   @RequirePermission('business-operations:payment:write')
+  @Audited('payment.delete', { targetType: 'payment' })
   remove(@CurrentUser() user: Principal, @Param('id') id: string) {
     return this.payments.remove(id, user.orgId!);
   }

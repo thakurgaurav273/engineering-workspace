@@ -7,6 +7,7 @@ import {
 } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { PrismaService } from "@/prisma/prisma.service";
+import { PlanService } from "@/kernel/plans/plan.service";
 import { JwtPayload } from "@/common/decorators/current-user.decorator";
 import { AddTeamMemberDto, CreateTeamDto, UpdateTeamDto } from "./dto/team.dto";
 import { IssueAccess, isOrgAdmin, personSelect } from "./issue-access";
@@ -25,6 +26,7 @@ export class TeamsService {
   constructor(
     private prisma: PrismaService,
     private access: IssueAccess,
+    private plans: PlanService,
   ) {}
 
   private isUniqueViolation(error: unknown): boolean {
@@ -72,6 +74,7 @@ export class TeamsService {
     if (!isOrgAdmin(caller)) {
       throw new ForbiddenException("Only an admin can create teams");
     }
+    await this.plans.assertCanAdd(caller.orgId, "teams");
     try {
       const team = await this.prisma.team.create({
         data: {
@@ -126,7 +129,9 @@ export class TeamsService {
     if (!isOrgAdmin(caller)) {
       throw new ForbiddenException("Only an admin can archive teams");
     }
-    await this.access.team(id, caller.orgId, { allowArchived: true });
+    const team = await this.access.team(id, caller.orgId, { allowArchived: true });
+    // Restoring a team takes a slot again.
+    if (!archived && team.archivedAt) await this.plans.assertCanAdd(caller.orgId, "teams");
     return this.prisma.team.update({
       where: { id },
       data: { archivedAt: archived ? new Date() : null },

@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { GoalStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '@/prisma/prisma.service';
+import { PlanService } from '@/kernel/plans/plan.service';
 import { JwtPayload } from '@/common/decorators/current-user.decorator';
 import { NotificationsService } from '@/platform/notifications/notifications.service';
 import { NotificationTemplates } from '@/platform/notifications/notification-templates';
@@ -23,6 +24,7 @@ export class GoalsService {
     private prisma: PrismaService,
     private notifications: NotificationsService,
     private goalProgress: GoalProgressService,
+    private plans: PlanService,
   ) {}
 
   private readonly goalSelect = {
@@ -157,6 +159,7 @@ export class GoalsService {
   }
 
   async create(caller: JwtPayload, dto: CreateGoalDto) {
+    await this.plans.assertCanAdd(caller.orgId, 'activeGoals');
     const targetUserId = dto.userId ?? caller.sub;
     const isAssigningToOther = targetUserId !== caller.sub;
 
@@ -310,6 +313,7 @@ export class GoalsService {
     if (goal.status !== GoalStatus.completed) {
       throw new BadRequestException('Only a completed goal can be reopened');
     }
+    await this.plans.assertCanAdd(caller.orgId, 'activeGoals');
     const [updatedGoal] = await this.prisma.$transaction([
       this.prisma.goal.update({
         where: { id },

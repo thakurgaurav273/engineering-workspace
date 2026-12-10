@@ -7,6 +7,17 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+enum Plan {
+  FREE
+  TEAM
+  BUSINESS
+}
+
+enum BillingCycle {
+  MONTHLY
+  YEARLY
+}
+
 enum OrgStatus {
   ACTIVE
   SUSPENDED
@@ -17,6 +28,12 @@ model Organization {
   name                      String
   slug                      String                     @unique
   status                    OrgStatus                  @default(ACTIVE)
+  /// Pricing plan; limits and features per plan live in src/kernel/plans/plans.ts.
+  plan                      Plan                       @default(FREE)
+  billingCycle              BillingCycle?
+  /// End of the paid period; informational until in-app billing exists.
+  planRenewsAt              DateTime?
+  planUpdatedAt             DateTime?
   logoUrl                   String?
   createdAt                 DateTime                   @default(now())
   updatedAt                 DateTime                   @updatedAt
@@ -56,6 +73,7 @@ model Organization {
   issueStates               IssueState[]
   projects                  Project[]
   cycles                    Cycle[]
+  customRoles               AuthzRole[]
 }
 
 model User {
@@ -710,11 +728,17 @@ model AuthzRole {
   scope               RoleScope
   isSystem            Boolean                  @default(true)
   description         String?
+  /// Set for an organization's own custom role (Business plan); null for built-in roles.
+  orgId               String?
+  org                 Organization?            @relation(fields: [orgId], references: [id], onDelete: Cascade)
   createdAt           DateTime                 @default(now())
   updatedAt           DateTime                 @updatedAt
   platformAssignments PlatformRoleAssignment[]
   rolePermissions     RolePermission[]
   userAssignments     UserRoleAssignment[]
+
+  @@unique([orgId, name])
+  @@index([orgId])
 }
 
 model RolePermission {
@@ -797,6 +821,7 @@ model AuditLog {
   @@index([createdAt])
   @@index([action])
   @@index([actorId])
+  @@index([orgId, createdAt])
 }
 
 /// Per-user access to an installable application, scoped to an organization. Deny-by-default:

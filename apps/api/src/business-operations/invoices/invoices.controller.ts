@@ -20,10 +20,13 @@ import { InvoicesService } from './invoices.service';
 import { CreateInvoiceDto } from './dto/create-invoice.dto';
 import { UpdateInvoiceDto } from './dto/update-invoice.dto';
 import { ListInvoicesDto } from './dto/list-invoices.dto';
+import { RequiresPlan } from '../../kernel/plans/plan-feature.decorator';
+import { Audited } from '../../kernel/audit/audited.decorator';
 
 type Principal = { orgId?: string };
 
 @UseGuards(JwtAuthGuard)
+@RequiresPlan('business')
 @Controller('business/invoices')
 export class InvoicesController {
   constructor(private readonly invoices: InvoicesService) {}
@@ -83,6 +86,7 @@ export class InvoicesController {
   @UseGuards(RolesGuard)
   @Roles('OWNER', 'ADMIN')
   @RequirePermission('business-operations:invoice:write')
+  @Audited('invoice.send', { targetType: 'invoice' })
   send(@CurrentUser() user: Principal, @Param('id') id: string) {
     return this.invoices.send(id, user.orgId!);
   }
@@ -91,6 +95,7 @@ export class InvoicesController {
   @UseGuards(RolesGuard)
   @Roles('OWNER', 'ADMIN')
   @RequirePermission('business-operations:invoice:issue')
+  @Audited('invoice.issue', { targetType: 'invoice' })
   issue(@CurrentUser() user: Principal, @Param('id') id: string) {
     return this.invoices.issue(id, user.orgId!);
   }
@@ -99,6 +104,7 @@ export class InvoicesController {
   @UseGuards(RolesGuard)
   @Roles('OWNER', 'ADMIN')
   @RequirePermission('business-operations:invoice:write')
+  @Audited('invoice.cancel', { targetType: 'invoice' })
   cancel(@CurrentUser() user: Principal, @Param('id') id: string) {
     return this.invoices.cancel(id, user.orgId!);
   }
@@ -115,6 +121,7 @@ export class InvoicesController {
   @UseGuards(RolesGuard)
   @Roles('OWNER', 'ADMIN')
   @RequirePermission('business-operations:invoice:write')
+  @Audited('invoice.delete', { targetType: 'invoice' })
   remove(@CurrentUser() user: Principal, @Param('id') id: string) {
     return this.invoices.remove(id, user.orgId!);
   }

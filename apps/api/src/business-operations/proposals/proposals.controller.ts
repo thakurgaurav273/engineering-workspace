@@ -9,10 +9,13 @@ import { ProposalsService } from './proposals.service';
 import { CreateProposalDto } from './dto/create-proposal.dto';
 import { UpdateProposalDto } from './dto/update-proposal.dto';
 import { ListProposalsDto } from './dto/list-proposals.dto';
+import { RequiresPlan } from '../../kernel/plans/plan-feature.decorator';
+import { Audited } from '../../kernel/audit/audited.decorator';
 
 type Principal = { orgId?: string };
 
 @UseGuards(JwtAuthGuard)
+@RequiresPlan('business')
 @Controller('business/proposals')
 export class ProposalsController {
   constructor(private readonly proposals: ProposalsService) {}
@@ -64,6 +67,7 @@ export class ProposalsController {
   @UseGuards(RolesGuard)
   @Roles('OWNER', 'ADMIN')
   @RequirePermission('business-operations:proposal:send')
+  @Audited('proposal.send', { targetType: 'proposal' })
   send(@CurrentUser() user: Principal, @Param('id') id: string) {
     return this.proposals.send(id, user.orgId!);
   }
@@ -88,6 +92,7 @@ export class ProposalsController {
   @UseGuards(RolesGuard)
   @Roles('OWNER', 'ADMIN')
   @RequirePermission('business-operations:proposal:write')
+  @Audited('proposal.delete', { targetType: 'proposal' })
   remove(@CurrentUser() user: Principal, @Param('id') id: string) {
     return this.proposals.remove(id, user.orgId!);
   }

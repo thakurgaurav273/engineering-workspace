@@ -44,6 +44,7 @@ import {
   LinkedWorkPicker,
   type LinkedWork,
 } from "@/applications/engineering/components/goals/linked-work-picker";
+import { checkLimit, usePlan } from "@/platform/plan/plan";
 
 const NO_LINKS: LinkedWork = { projects: [], issues: [] };
 
@@ -78,7 +79,9 @@ export function GoalsPage() {
     setLinkedWork(NO_LINKS);
   };
 
+  const { data: plan } = usePlan();
   const openCreate = () => {
+    if (!checkLimit(plan, "activeGoals")) return;
     resetForm();
     setShowCreate(true);
   };

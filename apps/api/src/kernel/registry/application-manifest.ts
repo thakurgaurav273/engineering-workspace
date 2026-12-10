@@ -1,3 +1,4 @@
+import type { PlanFeature } from '../plans/plans';
 /**
  * Application SDK - the single, frozen contract every Grovyn Platform application
  * implements. Engineering, Platform Administration and Business Operations all use this
@@ -76,6 +77,8 @@ export interface ApplicationManifest {
   owner: string;
   /** Feature flag that gates availability. Absent = always available. */
   featureFlag?: string;
+  /** Pricing-plan feature the app needs. On a plan without it the app is listed as locked. */
+  planFeature?: PlanFeature;
   /** Only a platform SUPER_ADMIN may see/enter this app. */
   requiresSuperAdmin?: boolean;
   /** Minimum platform role required (null = any authenticated user). */

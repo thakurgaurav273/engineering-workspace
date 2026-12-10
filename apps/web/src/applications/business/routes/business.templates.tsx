@@ -12,7 +12,6 @@ import {
 } from "@grovyn/ui/components/dropdown-menu";
 import { Switch } from "@grovyn/ui/components/switch";
 import { flags } from "@/shared/lib/flags";
-import { getStoredAuth } from "@/platform/auth/auth";
 import { useApplication } from "@/platform/registry/application-context";
 import { NewTemplateDialog } from "@/applications/business/components/new-template-dialog";
 import {
@@ -23,6 +22,7 @@ import {
   type TemplatedType,
   type TemplateSummary,
 } from "@/applications/business/lib/business-document-templates";
+import { BUSINESS, useCan } from "@/platform/plan/permissions";
 
 type Scope = "org" | "platform";
 
@@ -147,8 +147,7 @@ export function TemplatesPage() {
   const available = applications.some((a) => a.key === "business-operations");
   // Only super admins receive the platform-admin app (same signal as AdminPage).
   const isSuperAdmin = applications.some((a) => a.key === "platform-admin");
-  const role = getStoredAuth()?.user?.role;
-  const canEdit = role === "OWNER" || role === "ADMIN";
+  const canEdit = useCan(BUSINESS.templateWrite);
 
   useEffect(() => {
     if (!flags.platformShell) navigate.replace("/");

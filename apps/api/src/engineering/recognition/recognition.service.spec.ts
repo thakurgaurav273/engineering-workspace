@@ -9,6 +9,7 @@ describe('RecognitionService - notification hook', () => {
     prisma = {
       membership: { findFirst: jest.fn() },
       recognition: { create: jest.fn() },
+      userPreference: { findUnique: jest.fn().mockResolvedValue({ autoShareRecognition: true }) },
     };
     notifications = { notify: jest.fn() };
     service = new RecognitionService(prisma, notifications);

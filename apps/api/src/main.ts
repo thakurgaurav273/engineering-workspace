@@ -6,12 +6,14 @@ import { AppModule } from './app.module';
 import { ResponseInterceptor } from './common/interceptors/response.interceptor';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { getBrand } from './common/brand';
+import { corsOrigins } from './common/origins';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
   app.enableCors({
-    origin: process.env.FRONTEND_URL || 'http://localhost:5173',
+    // An array makes Nest echo back only the matching origin (one value per response).
+    origin: corsOrigins(),
     credentials: true,
   });
 

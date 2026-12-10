@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { MembershipStatus } from '@prisma/client';
 import { PrismaService } from '@/prisma/prisma.service';
+import { PlanService } from '@/kernel/plans/plan.service';
 import { CreateCheckInDto } from './dto/create-check-in.dto';
 import { UpdateCheckInDto } from './dto/update-check-in.dto';
 import { paginate, PaginationDto } from '@/common/dto/pagination.dto';
@@ -20,7 +21,17 @@ export class CheckInsService {
   constructor(
     private prisma: PrismaService,
     private notifications: NotificationsService,
+    private plans: PlanService,
   ) {}
+
+  /**
+   * `date` filter from the optional from/to query, clamped to the plan's history window
+   * (last 90 days on Free; older check-ins are kept and reappear on upgrade).
+   */
+  private async dateRange(orgId: string, from?: string, to?: string) {
+    const date = await this.plans.historyRange(orgId, from, to);
+    return date ? { date } : {};
+  }
 
   private get today() {
     const d = new Date();
@@ -135,14 +146,7 @@ export class CheckInsService {
     const where = {
       userId,
       orgId,
-      ...(from || to
-        ? {
-            date: {
-              ...(from && { gte: new Date(from) }),
-              ...(to && { lte: new Date(to) }),
-            },
-          }
-        : {}),
+      ...(await this.dateRange(orgId, from, to)),
     };
 
     const [data, total] = await Promise.all([
@@ -170,14 +174,7 @@ export class CheckInsService {
     const where = {
       orgId,
       ...(userId && { userId }),
-      ...(from || to
-        ? {
-            date: {
-              ...(from && { gte: new Date(from) }),
-              ...(to && { lte: new Date(to) }),
-            },
-          }
-        : {}),
+      ...(await this.dateRange(orgId, from, to)),
     };
 
     const [data, total] = await Promise.all([

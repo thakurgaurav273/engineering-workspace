@@ -14,6 +14,7 @@ import { PlatformRoleService } from '../platform-role/platform-role.service';
 import { AuditService } from '../audit/audit.service';
 import { AppAccessService } from './app-access.service';
 import { AccessMatrixQueryDto, SetAppAccessDto } from './dto/app-access.dto';
+import { RequiresPlan } from '../plans/plan-feature.decorator';
 
 type Principal = { sub?: string; email?: string; orgId?: string; role?: string };
 
@@ -42,6 +43,7 @@ export class AppAccessController {
   }
 
   @Put()
+  @RequiresPlan('appAccess')
   @RequirePermission('platform:user:manage')
   async set(@Body() dto: SetAppAccessDto, @CurrentUser() user: Principal) {
     const orgId = dto.orgId ?? user.orgId;

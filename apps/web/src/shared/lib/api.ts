@@ -119,9 +119,22 @@ async function readJson(res: Response): Promise<Envelope | null> {
   }
 }
 
+/**
+ * fetch() that turns a network-level failure (server down, offline, blocked by CORS) into a
+ * readable error instead of the browser's bare "Failed to fetch". status 0 = never reached.
+ */
+async function send(url: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, init);
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "AbortError") throw err;
+    throw new ApiError("Can't reach the server right now. Check your connection and try again.", 0);
+  }
+}
+
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const doFetch = (token: string | null) =>
-    fetch(`${BASE}${path}`, {
+    send(`${BASE}${path}`, {
       ...init,
       headers: {
         "Content-Type": "application/json",
@@ -165,7 +178,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 // instead of JSON since these endpoints bypass the {success, data} envelope.
 async function downloadFile(path: string, fallbackFilename: string): Promise<void> {
   const doFetch = (token: string | null) =>
-    fetch(`${BASE}${path}`, {
+    send(`${BASE}${path}`, {
       headers: {
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...actingOrgHeader(path),

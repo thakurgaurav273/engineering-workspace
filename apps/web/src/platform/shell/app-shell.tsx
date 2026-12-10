@@ -54,6 +54,7 @@ import {
   type AppSidebarSection,
   type SidebarSearch,
 } from "@/platform/registry/app-sidebar-sections";
+import { PlanBadge } from "@/platform/plan/plan-locked";
 
 // Static fallback navigation. Used when the registryNav flag is off, or as a safety net
 // if the registry hasn't loaded yet - so the sidebar is never empty. The registry's
@@ -120,7 +121,7 @@ export function AppShell({ children, right }: { children: ReactNode; right?: Rea
   //  2. Registry nav on -> all registered groups (pre-shell behaviour).
   //  3. Otherwise -> the static fallback, so the sidebar is never empty.
   const { data: registeredApps } = useApplications();
-  const { applications, activeApplication, platformNav, switchApplication } = useApplication();
+  const { applications, lockedApplications, activeApplication, platformNav, switchApplication } = useApplication();
   // Workspace items owned by an app the caller can't open (e.g. People) are dropped.
   const navGroups = filterNavByApplications(
     flags.platformShell && activeApplication
@@ -292,7 +293,7 @@ export function AppShell({ children, right }: { children: ReactNode; right?: Rea
             {/* Global tenant switcher - only in the Platform Administration center. Picking a
                 tenant here rescopes every org-scoped admin page (users, roles, app-access, …). */}
             {pathname.startsWith("/admin") && <TenantSelector />}
-            {flags.platformShell && applications.length > 1 && (
+            {flags.platformShell && applications.length + lockedApplications.length > 1 && (
               <Popover open={appSwitcherOpen} onOpenChange={setAppSwitcherOpen}>
                 <PopoverTrigger asChild>
                   <button
@@ -334,6 +335,24 @@ export function AppShell({ children, right }: { children: ReactNode; right?: Rea
                           <span className="flex-1 truncate">{app.name}</span>
                           {active && <Check className="h-3.5 w-3.5 shrink-0" />}
                         </button>
+                      );
+                    })}
+                    {/* Apps the plan doesn't include: their route shows what an upgrade unlocks. */}
+                    {lockedApplications.map((app) => {
+                      const Icon = iconFor(app.icon);
+                      return (
+                        <Link
+                          key={app.key}
+                          href={app.routePrefix}
+                          onClick={() => setAppSwitcherOpen(false)}
+                          className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[12.5px] text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground"
+                        >
+                          <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-accent/60">
+                            <Icon className="h-3.5 w-3.5" />
+                          </span>
+                          <span className="flex-1 truncate">{app.name}</span>
+                          {app.lockedByPlan && <PlanBadge plan={app.lockedByPlan.upgradeTo} />}
+                        </Link>
                       );
                     })}
                   </div>

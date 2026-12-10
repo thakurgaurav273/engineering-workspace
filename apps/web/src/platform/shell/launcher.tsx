@@ -21,7 +21,7 @@ import {
   CATEGORY_LABELS,
   type ApplicationManifest,
 } from "@/platform/registry/app-registry";
-import { ApplicationCard } from "@/platform/shell/application-card";
+import { ApplicationCard, LockedApplicationCard } from "@/platform/shell/application-card";
 import { useLauncherPrefs, relativeTime } from "@/platform/shell/launcher-prefs";
 import { CommandPalette } from "@/platform/shell/command-palette";
 import { getStoredAuth } from "@/platform/auth/auth";
@@ -45,7 +45,7 @@ function greeting(): string {
  */
 export function LauncherPage() {
   const navigate = useRouter();
-  const { applications, isLoading } = useApplication();
+  const { applications, lockedApplications, isLoading } = useApplication();
   const { prefs, hydrated, lastLogin, toggleFavourite, recordOpen } = useLauncherPrefs();
   const { currentOrganization, currentRole } = useOrganization();
   const { isDark, setTheme } = useTheme();
@@ -58,10 +58,12 @@ export function LauncherPage() {
       navigate.replace("/");
       return;
     }
-    if (!isLoading && applications.length === 1) {
+    // Exactly one app and nothing to discover -> go straight in. With a plan-locked app the
+    // launcher stays, so people can see what an upgrade adds.
+    if (!isLoading && applications.length === 1 && lockedApplications.length === 0) {
       navigate.replace(applications[0].routePrefix);
     }
-  }, [isLoading, applications, navigate]);
+  }, [isLoading, applications, lockedApplications, navigate]);
 
   // Pinned first, then registry order. Deterministic and stable across renders.
   const ordered = useMemo(() => {
@@ -165,6 +167,9 @@ export function LauncherPage() {
                     onToggleFavourite={toggleFavourite}
                     onLaunch={(a) => recordOpen(a.key)}
                   />
+                ))}
+                {lockedApplications.map((app) => (
+                  <LockedApplicationCard key={app.key} app={app} />
                 ))}
               </div>
             </section>

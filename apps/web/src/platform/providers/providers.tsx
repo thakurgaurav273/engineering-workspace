@@ -1,6 +1,7 @@
 "use client";
 
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MutationCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { PLAN_QUERY_KEY } from "@/platform/plan/plan";
 import { type ReactNode, useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { Toaster } from "sonner";
@@ -25,7 +26,16 @@ const MARKETING = new Set<string>(MARKETING_PATHS);
  */
 export function Providers({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const [queryClient] = useState(() => new QueryClient());
+  const [queryClient] = useState(() => {
+    // Plan usage (people, teams, issues, goals) changes with almost any write, so refresh it
+    // after every successful mutation. It's one small request and only refetches if in use.
+    const client: QueryClient = new QueryClient({
+      mutationCache: new MutationCache({
+        onSuccess: () => void client.invalidateQueries({ queryKey: PLAN_QUERY_KEY }),
+      }),
+    });
+    return client;
+  });
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => setMounted(true), []);

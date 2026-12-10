@@ -9,16 +9,20 @@ import { PermissionMappingValidator } from './permission-mapping.validator';
 import { ShadowAuthService } from './shadow-auth.service';
 import { AuthorizationBootstrapService } from './authorization-bootstrap.service';
 import { AuthorizationController } from './authorization.controller';
+import { CustomRolesService } from './custom-roles/custom-roles.service';
+import { CustomRolesController } from './custom-roles/custom-roles.controller';
 
 /**
  * Global authorization kernel: permission catalog, persistence (sync + seed), the PDP,
  * permission resolution + reflection + endpoint discovery, and the shadow harness.
  * Enforcement stays with the legacy RolesGuard; PermissionGuard is provided but NOT wired.
+ * Custom roles (Business plan) are the exception: RolesGuard lets a member through when one of
+ * their org's custom roles grants the endpoint's @RequirePermission (see CustomRolesService).
  */
 @Global()
 @Module({
   imports: [DiscoveryModule],
-  controllers: [AuthorizationController],
+  controllers: [AuthorizationController, CustomRolesController],
   providers: [
     PermissionRegistry,
     Pdp,
@@ -28,7 +32,15 @@ import { AuthorizationController } from './authorization.controller';
     PermissionMappingValidator,
     ShadowAuthService,
     AuthorizationBootstrapService,
+    CustomRolesService,
   ],
-  exports: [PermissionRegistry, Pdp, PermissionResolver, ShadowAuthService, PermissionMetadataDiscovery],
+  exports: [
+    PermissionRegistry,
+    Pdp,
+    PermissionResolver,
+    ShadowAuthService,
+    PermissionMetadataDiscovery,
+    CustomRolesService,
+  ],
 })
 export class AuthorizationModule {}

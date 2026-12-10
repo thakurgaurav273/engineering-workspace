@@ -16,17 +16,16 @@ import { toastError } from "@/shared/lib/errors";
 import { AppShell } from "@/platform/shell/app-shell";
 import { PageBody, Card, Button } from "@grovyn/ui/primitives";
 import { flags } from "@/shared/lib/flags";
-import { getStoredAuth } from "@/platform/auth/auth";
 import { useApplication } from "@/platform/registry/application-context";
 import { useClient, useClientMutations } from "@/applications/business/lib/business-clients";
 import { ClientFormDialog } from "@/applications/business/components/client-form-dialog";
+import { BUSINESS, useCan } from "@/platform/plan/permissions";
 
 export function ClientDetailPage({ id }: { id: string }) {
   const navigate = useRouter();
   const { applications, isLoading: appsLoading } = useApplication();
   const available = applications.some((a) => a.key === "business-operations");
-  const role = getStoredAuth()?.user?.role;
-  const canEdit = role === "OWNER" || role === "ADMIN";
+  const canEdit = useCan(BUSINESS.clientWrite);
   const [editing, setEditing] = useState(false);
 
   useEffect(() => {

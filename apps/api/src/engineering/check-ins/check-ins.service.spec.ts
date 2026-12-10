@@ -11,7 +11,7 @@ describe('CheckInsService - notification hook', () => {
       membership: { findUnique: jest.fn() },
     };
     notifications = { notify: jest.fn() };
-    service = new CheckInsService(prisma, notifications);
+    service = new CheckInsService(prisma, notifications, { historyCutoff: jest.fn().mockResolvedValue(null), historyRange: jest.fn().mockResolvedValue(undefined), has: jest.fn().mockResolvedValue(true), assertFeature: jest.fn(), assertCanAdd: jest.fn() } as any);
   });
 
   it('notifies the manager when the author has one', async () => {

@@ -5,6 +5,8 @@ import { RegistryService } from './registry.service';
 import { PlatformRoleService } from '../platform-role/platform-role.service';
 import { InstallationService } from '../installation/installation.service';
 import { AppAccessService } from '../app-access/app-access.service';
+import { PlanService } from '../plans/plan.service';
+import { lowestPlanWith } from '../plans/plans';
 
 /**
  * Application catalog + per-application metadata (the foundation for diagnostics). Apps
@@ -19,6 +21,7 @@ export class RegistryController {
     private readonly platformRole: PlatformRoleService,
     private readonly installation: InstallationService,
     private readonly appAccess: AppAccessService,
+    private readonly plans: PlanService,
   ) {}
 
   @Get()
@@ -29,11 +32,20 @@ export class RegistryController {
     // automatically, with no app-specific logic in the shell.
     const installed = await this.installation.applyInstallationState(visible, user?.orgId);
     // Then by the caller's per-user grants (deny-by-default). SUPER_ADMIN bypasses both.
-    return this.appAccess.filterByUserAccess(installed, {
+    const apps = await this.appAccess.filterByUserAccess(installed, {
       orgId: user?.orgId,
       userId: user?.sub,
       isSuperAdmin,
     });
+    // Apps the org's plan doesn't include stay listed but locked, so the launcher can show
+    // what an upgrade unlocks instead of the app silently disappearing.
+    if (!user?.orgId) return apps;
+    const plan = await this.plans.definitionOf(user.orgId);
+    return apps.map((app) =>
+      app.planFeature && !plan.features.includes(app.planFeature)
+        ? { ...app, lockedByPlan: { feature: app.planFeature, upgradeTo: lowestPlanWith(app.planFeature) } }
+        : app,
+    );
   }
 
   @Get(':key')

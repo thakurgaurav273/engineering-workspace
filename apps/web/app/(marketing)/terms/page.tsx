@@ -91,6 +91,11 @@ const SECTIONS = [
           The Free plan costs nothing. Paid plans are a flat monthly price for your organization, up to a number of people, as shown on our <Link href="/pricing">pricing page</Link>.
         </li>
         <li>Paid plans are invoiced in advance for each monthly or yearly period. Prices are in Indian rupees and exclude GST, which is added to the invoice.</li>
+        <li>
+          Each plan has limits (people, teams, issues, active goals and, on Free, 90 days of check-in and review history). At a
+          limit you can keep using and editing everything you have, but can't add more until you make room or upgrade. Moving to
+          a smaller plan never deletes your data.
+        </li>
         <li>If an invoice stays unpaid after its due date, we may move your organization back to the Free plan.</li>
         <li>We'll give you at least 30 days' notice before a price change affects you.</li>
         <li>Fees already paid aren't refundable, except where the law requires it.</li>

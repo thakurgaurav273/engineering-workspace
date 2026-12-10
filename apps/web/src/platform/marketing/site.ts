@@ -17,6 +17,8 @@ export const site = {
 
 export const SIGN_IN = "/login";
 export const SIGN_UP = "/login?mode=register";
+/** True when this deployment offers the one-click demo login (see platform/auth/login.tsx). */
+export const HAS_DEMO = !!(process.env.NEXT_PUBLIC_DEMO_EMAIL && process.env.NEXT_PUBLIC_DEMO_PASSWORD);
 
 /** Every public, server-rendered marketing route. Providers, the auth guard and the sitemap read this. */
 export const MARKETING_PATHS = [

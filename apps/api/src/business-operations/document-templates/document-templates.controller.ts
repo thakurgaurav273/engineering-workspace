@@ -19,6 +19,8 @@ import {
 } from './dto/document-template.dto';
 import { TemplatedType } from './template-variables';
 import { ImageUploadUrlDto } from '../../platform/storage/dto/image-upload.dto';
+import { RequiresPlan } from '../../kernel/plans/plan-feature.decorator';
+import { Audited } from '../../kernel/audit/audited.decorator';
 
 const READ = 'business-operations:document-template:read';
 const WRITE = 'business-operations:document-template:write';
@@ -35,6 +37,7 @@ function sendPdf(res: Response, pdf: Buffer, fileName: string) {
 @ApiTags('business-document-templates')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard)
+@RequiresPlan('business')
 @Controller('business/document-templates')
 export class DocumentTemplatesController {
   constructor(private readonly templates: DocumentTemplatesService) {}
@@ -131,6 +134,7 @@ export class DocumentTemplatesController {
   @UseGuards(RolesGuard)
   @Roles('OWNER', 'ADMIN')
   @RequirePermission(WRITE)
+  @Audited('template.publish', { targetType: 'template' })
   publish(@CurrentUser() user: Caller, @Param('id') id: string, @Body() dto: RevisionDto) {
     return this.templates.publish(id, user, dto);
   }
@@ -139,6 +143,7 @@ export class DocumentTemplatesController {
   @UseGuards(RolesGuard)
   @Roles('OWNER', 'ADMIN')
   @RequirePermission(WRITE)
+  @Audited('template.rollback', { targetType: 'template' })
   rollback(@CurrentUser() user: Caller, @Param('id') id: string, @Body() dto: RollbackDto) {
     return this.templates.rollback(id, user, dto);
   }
@@ -147,6 +152,7 @@ export class DocumentTemplatesController {
   @UseGuards(RolesGuard)
   @Roles('OWNER', 'ADMIN')
   @RequirePermission(WRITE)
+  @Audited('template.default', { targetType: 'template' })
   setDefault(@CurrentUser() user: Caller, @Param('id') id: string) {
     return this.templates.setDefault(id, user);
   }
@@ -155,6 +161,7 @@ export class DocumentTemplatesController {
   @UseGuards(RolesGuard)
   @Roles('OWNER', 'ADMIN')
   @RequirePermission(WRITE)
+  @Audited('template.archive', { targetType: 'template' })
   archive(@CurrentUser() user: Caller, @Param('id') id: string) {
     return this.templates.setArchived(id, user, true);
   }

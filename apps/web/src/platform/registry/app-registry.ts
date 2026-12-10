@@ -101,6 +101,8 @@ export interface ApplicationManifest {
   version: string;
   owner: string;
   featureFlag?: string;
+  /** Set when the org's plan doesn't include this app (it's listed, but locked). */
+  lockedByPlan?: { feature: string; upgradeTo: "FREE" | "TEAM" | "BUSINESS" };
   requiresSuperAdmin?: boolean;
   minimumPlatformRole?: "SUPER_ADMIN" | null;
   status: ApplicationStatus;
