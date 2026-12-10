@@ -24,6 +24,7 @@ import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
 import { RolesGuard } from '@/common/guards/roles.guard';
 import { Roles } from '@/common/decorators/roles.decorator';
 import { CurrentUser, JwtPayload } from '@/common/decorators/current-user.decorator';
+import { Audited } from '../../kernel/audit/audited.decorator';
 
 @ApiTags('users')
 @ApiBearerAuth()
@@ -56,6 +57,7 @@ export class UsersController {
   @UseGuards(RolesGuard)
   @Roles('OWNER', 'ADMIN')
   @ApiOperation({ summary: 'Create a new user in the org' })
+  @Audited('member.add', { targetType: 'user', target: 'result', fields: ['email', 'role'] })
   create(@CurrentUser() user: JwtPayload, @Body() dto: CreateUserDto) {
     return this.usersService.create(dto, user.orgId);
   }
@@ -74,6 +76,7 @@ export class UsersController {
   @UseGuards(RolesGuard)
   @Roles('OWNER', 'ADMIN')
   @ApiOperation({ summary: "Change a user's role" })
+  @Audited('member.role.change', { targetType: 'user', fields: ['role'] })
   updateRole(
     @CurrentUser() user: JwtPayload,
     @Param('id') id: string,
@@ -86,6 +89,7 @@ export class UsersController {
   @UseGuards(RolesGuard)
   @Roles('OWNER', 'ADMIN')
   @ApiOperation({ summary: 'Activate or deactivate a user' })
+  @Audited('member.status.change', { targetType: 'user', fields: ['isActive'] })
   updateStatus(
     @CurrentUser() user: JwtPayload,
     @Param('id') id: string,
@@ -99,6 +103,7 @@ export class UsersController {
   @Roles('OWNER', 'ADMIN')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: "Reset a user's password and email them a new one" })
+  @Audited('member.password.reset', { targetType: 'user' })
   resetPassword(@CurrentUser() user: JwtPayload, @Param('id') id: string) {
     return this.usersService.resetPassword(id, user.orgId, user.sub, user.role);
   }
@@ -108,6 +113,7 @@ export class UsersController {
   @Roles('OWNER', 'ADMIN')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Deactivate a user' })
+  @Audited('member.deactivate', { targetType: 'user' })
   deactivate(@CurrentUser() user: JwtPayload, @Param('id') id: string) {
     return this.usersService.deactivate(id, user.orgId, user.sub, user.role);
   }

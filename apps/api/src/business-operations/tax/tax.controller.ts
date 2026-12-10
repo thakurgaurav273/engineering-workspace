@@ -7,6 +7,7 @@ import { RequirePermission } from '../../kernel/authorization/require-permission
 import { TaxService } from './tax.service';
 import { UpdateTaxConfigDto } from './dto/update-tax-config.dto';
 import { CalculateTaxDto } from './dto/calculate-tax.dto';
+import { RequiresPlan } from '../../kernel/plans/plan-feature.decorator';
 
 type Principal = { orgId?: string };
 
@@ -15,6 +16,7 @@ type Principal = { orgId?: string };
  * Config write: OWNER/ADMIN. Future document modules call TaxService.calculate() directly.
  */
 @UseGuards(JwtAuthGuard)
+@RequiresPlan('business')
 @Controller('business/tax')
 export class TaxController {
   constructor(private readonly tax: TaxService) {}

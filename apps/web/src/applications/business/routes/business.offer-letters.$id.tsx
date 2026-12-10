@@ -12,7 +12,6 @@ import { ConfirmDialog } from "@/applications/business/components/confirm-dialog
 import { OfferLetterEditor } from "@/applications/business/components/offer-letter-editor";
 import { money } from "@/applications/business/lib/business-format";
 import { flags } from "@/shared/lib/flags";
-import { getStoredAuth } from "@/platform/auth/auth";
 import { useApplication } from "@/platform/registry/application-context";
 import {
   useOfferLetter,
@@ -23,6 +22,7 @@ import {
   type OfferLetter,
 } from "@/applications/business/lib/business-offer-letters";
 import { DocumentPdfPreview } from "@/applications/business/components/document-pdf-preview";
+import { BUSINESS, useCan } from "@/platform/plan/permissions";
 
 type Action = "send" | "accept" | "reject" | "cancel" | "delete" | "duplicate";
 
@@ -64,8 +64,8 @@ export function OfferLetterDetailPage({ id }: { id: string }) {
   const navigate = useRouter();
   const { applications, isLoading: appsLoading } = useApplication();
   const available = applications.some((a) => a.key === "business-operations");
-  const role = getStoredAuth()?.user?.role;
-  const canEdit = role === "OWNER" || role === "ADMIN";
+  const canEdit = useCan(BUSINESS.offerLetterWrite);
+  const canSend = useCan(BUSINESS.offerLetterSend);
   const [confirm, setConfirm] = useState<Action | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
 
@@ -163,38 +163,40 @@ export function OfferLetterDetailPage({ id }: { id: string }) {
                 <Button variant="outline" onClick={() => setPreviewOpen(true)}>
                   <Eye className="h-3.5 w-3.5" /> Preview
                 </Button>
-                {canEdit ? (
-                  isDraft ? (
-                    <>
+                {isDraft ? (
+                  <>
+                    {canSend ? (
                       <Button onClick={() => setConfirm("send")}>
                         <Send className="h-3.5 w-3.5" /> Send
                       </Button>
+                    ) : null}
+                    {canEdit ? (
                       <Button variant="outline" onClick={() => setConfirm("delete")}>
                         <Trash2 className="h-3.5 w-3.5" /> Delete
                       </Button>
-                    </>
-                  ) : (
-                    <>
-                      {offer.status === "SENT" ? (
-                        <>
-                          <Button onClick={() => setConfirm("accept")}>
-                            <Check className="h-3.5 w-3.5" /> Accept
-                          </Button>
-                          <Button variant="outline" onClick={() => setConfirm("reject")}>
-                            <X className="h-3.5 w-3.5" /> Reject
-                          </Button>
-                        </>
-                      ) : null}
-                      {offer.status === "SENT" || offer.status === "ACCEPTED" ? (
-                        <Button variant="outline" onClick={() => setConfirm("cancel")}>
-                          <Ban className="h-3.5 w-3.5" /> Cancel
+                    ) : null}
+                  </>
+                ) : canEdit ? (
+                  <>
+                    {offer.status === "SENT" ? (
+                      <>
+                        <Button onClick={() => setConfirm("accept")}>
+                          <Check className="h-3.5 w-3.5" /> Accept
                         </Button>
-                      ) : null}
-                      <Button variant="secondary" onClick={() => setConfirm("duplicate")}>
-                        <Copy className="h-3.5 w-3.5" /> Duplicate
+                        <Button variant="outline" onClick={() => setConfirm("reject")}>
+                          <X className="h-3.5 w-3.5" /> Reject
+                        </Button>
+                      </>
+                    ) : null}
+                    {offer.status === "SENT" || offer.status === "ACCEPTED" ? (
+                      <Button variant="outline" onClick={() => setConfirm("cancel")}>
+                        <Ban className="h-3.5 w-3.5" /> Cancel
                       </Button>
-                    </>
-                  )
+                    ) : null}
+                    <Button variant="secondary" onClick={() => setConfirm("duplicate")}>
+                      <Copy className="h-3.5 w-3.5" /> Duplicate
+                    </Button>
+                  </>
                 ) : null}
               </div>
             </div>

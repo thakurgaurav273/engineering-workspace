@@ -1,7 +1,7 @@
 import { Injectable, RequestMethod } from '@nestjs/common';
 import { PATH_METADATA, METHOD_METADATA } from '@nestjs/common/constants';
 import { DiscoveryService, MetadataScanner, Reflector } from '@nestjs/core';
-import { ROLES_KEY } from '../../common/guards/roles.guard';
+import { ROLES_KEY } from '../../common/guards/roles.key';
 import { PERMISSION_KEY, PermissionRequirement } from './require-permission.decorator';
 
 export interface EndpointInfo {

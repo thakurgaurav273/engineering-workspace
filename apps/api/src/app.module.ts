@@ -10,6 +10,7 @@ import { AuthorizationModule } from './kernel/authorization/authorization.module
 import { InstallationModule } from './kernel/installation/installation.module';
 import { AppAccessModule } from './kernel/app-access/app-access.module';
 import { AuditModule } from './kernel/audit/audit.module';
+import { PlansModule } from './kernel/plans/plans.module';
 import { PlatformAdminModule } from './platform-admin/platform-admin.module';
 import { BusinessOperationsModule } from './business-operations/business-operations.module';
 import { PrismaModule } from './prisma/prisma.module';
@@ -31,6 +32,7 @@ import { WorkspaceModule } from './workspace/workspace.module';
     InstallationModule,
     AppAccessModule,
     AuditModule,
+    PlansModule,
     PrismaModule,
     StorageModule,
     PlatformModule,

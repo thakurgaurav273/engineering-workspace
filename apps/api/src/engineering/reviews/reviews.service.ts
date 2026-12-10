@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { ReviewStatus, ReviewType, MembershipStatus } from '@prisma/client';
 import { PrismaService } from '@/prisma/prisma.service';
+import { PlanService } from '@/kernel/plans/plan.service';
 import { CreateReviewDto } from './dto/create-review.dto';
 import { UpdateReviewDto } from './dto/update-review.dto';
 import { assertReviewFields } from './review-fields';
@@ -22,7 +23,14 @@ export class ReviewsService {
   constructor(
     private prisma: PrismaService,
     private notifications: NotificationsService,
+    private plans: PlanService,
   ) {}
+
+  /** Reviews from weeks inside the plan's history window (all of them on paid plans). */
+  private async historyFilter(orgId: string) {
+    const cutoff = await this.plans.historyCutoff(orgId);
+    return cutoff ? { weekStart: { gte: cutoff } } : {};
+  }
 
   private readonly reviewSelect = {
     id: true,
@@ -66,6 +74,7 @@ export class ReviewsService {
     if (!this.isMonday(dto.weekStart)) {
       throw new BadRequestException('weekStart must be a Monday');
     }
+    if (dto.type === ReviewType.manager) await this.plans.assertFeature(orgId, 'managerReviews');
     assertReviewFields(dto.type, dto);
 
     const weekStart = new Date(dto.weekStart);
@@ -196,7 +205,7 @@ export class ReviewsService {
 
   async findMine(userId: string, orgId: string, pagination: PaginationDto) {
     const { page = 1, limit = 20 } = pagination;
-    const where = { revieweeId: userId, orgId };
+    const where = { revieweeId: userId, orgId, ...(await this.historyFilter(orgId)) };
 
     const [data, total] = await Promise.all([
       this.prisma.weeklyReview.findMany({
@@ -214,7 +223,7 @@ export class ReviewsService {
 
   async findGiven(userId: string, orgId: string, pagination: PaginationDto) {
     const { page = 1, limit = 20 } = pagination;
-    const where = { reviewerId: userId, orgId };
+    const where = { reviewerId: userId, orgId, ...(await this.historyFilter(orgId)) };
 
     const [data, total] = await Promise.all([
       this.prisma.weeklyReview.findMany({
@@ -232,7 +241,7 @@ export class ReviewsService {
 
   async findOne(id: string, orgId: string, userId: string) {
     const review = await this.prisma.weeklyReview.findFirst({
-      where: { id, orgId },
+      where: { id, orgId, ...(await this.historyFilter(orgId)) },
       select: this.reviewSelect,
     });
     if (!review) throw new NotFoundException('Review not found');
@@ -247,7 +256,7 @@ export class ReviewsService {
 
   async findByUser(targetUserId: string, orgId: string, pagination: PaginationDto) {
     const { page = 1, limit = 20 } = pagination;
-    const where = { revieweeId: targetUserId, orgId };
+    const where = { revieweeId: targetUserId, orgId, ...(await this.historyFilter(orgId)) };
 
     const [data, total] = await Promise.all([
       this.prisma.weeklyReview.findMany({
@@ -264,6 +273,8 @@ export class ReviewsService {
   }
 
   async findPending(userId: string, orgId: string) {
+    // No manager reviews on plans without them, so nothing is ever pending.
+    if (!(await this.plans.has(orgId, 'managerReviews'))) return [];
     // Find all people this user manages, check if reviews are created this week
     const monday = this.getMondayOfWeek(new Date().toISOString());
 

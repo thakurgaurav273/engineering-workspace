@@ -19,6 +19,7 @@ import { avatarColor, userInitials, fullName, relativeTime } from "@grovyn/utils
 import { cn } from "@grovyn/utils";
 import { ClipboardCheck } from "lucide-react";
 import { type Status, statusLabel } from "@grovyn/types";
+import { HistoryNotice } from "@/platform/plan/plan-locked";
 
 const STATUSES: Status[] = ["on_track", "blocked", "completed"];
 
@@ -435,6 +436,7 @@ export function CheckInsPage() {
             </ul>
           )}
         </Card>
+        <HistoryNotice what="check-ins" />
       </PageBody>
     </AppShell>
   );

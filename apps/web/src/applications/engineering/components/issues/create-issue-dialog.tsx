@@ -38,6 +38,7 @@ import {
   PropertyButton,
   StatusPicker,
 } from "./issue-ui";
+import { canAdd, checkLimit, usePlan } from "@/platform/plan/plan";
 
 export interface CreateIssueDefaults {
   teamId?: string;
@@ -111,6 +112,16 @@ export function CreateIssueDialog({
     );
   }, [teamStates, stateId, defaults?.category]);
   const create = useCreateIssue();
+
+  // At the plan's issue limit, explain it (with an Upgrade button) instead of opening the form.
+  const { data: plan } = usePlan();
+  useEffect(() => {
+    if (open && !canAdd(plan, "issues")) {
+      checkLimit(plan, "issues");
+      onOpenChange(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   const reset = () => {
     setTitle("");

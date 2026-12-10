@@ -3,10 +3,12 @@ import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequirePermission } from '../../kernel/authorization/require-permission.decorator';
 import { DashboardService } from './dashboard.service';
+import { RequiresPlan } from '../../kernel/plans/plan-feature.decorator';
 
 type Principal = { orgId?: string };
 
 @UseGuards(JwtAuthGuard)
+@RequiresPlan('business')
 @Controller('business/dashboard')
 export class DashboardController {
   constructor(private readonly dashboard: DashboardService) {}

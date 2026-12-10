@@ -1,14 +1,19 @@
 import { Injectable } from '@nestjs/common';
 import { MembershipStatus } from '@prisma/client';
 import { PrismaService } from '@/prisma/prisma.service';
+import { PlanService } from '@/kernel/plans/plan.service';
 
 const RESULTS_PER_TYPE = 5;
 
 @Injectable()
 export class SearchService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private plans: PlanService,
+  ) {}
 
   async search(orgId: string, q: string) {
+    const date = await this.plans.historyRange(orgId);
     const [people, goals, checkIns] = await Promise.all([
       this.prisma.membership.findMany({
         where: {
@@ -37,7 +42,7 @@ export class SearchService {
       }),
 
       this.prisma.checkIn.findMany({
-        where: { orgId, summary: { contains: q, mode: 'insensitive' } },
+        where: { orgId, summary: { contains: q, mode: 'insensitive' }, ...(date && { date }) },
         select: {
           id: true,
           summary: true,

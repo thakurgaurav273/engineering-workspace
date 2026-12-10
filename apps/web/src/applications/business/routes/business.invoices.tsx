@@ -21,7 +21,6 @@ import { AiInvoiceDialog } from "@/applications/business/components/ai-invoice-d
 import { BusinessDocumentStatusBadge } from "@/applications/business/components/document-status-badge";
 import { IconButton } from "@/applications/business/components/icon-button";
 import { flags } from "@/shared/lib/flags";
-import { getStoredAuth } from "@/platform/auth/auth";
 import { useApplication } from "@/platform/registry/application-context";
 import { useClients } from "@/applications/business/lib/business-clients";
 import {
@@ -34,6 +33,9 @@ import {
   type Invoice,
   type InvoiceStatus,
 } from "@/applications/business/lib/business-invoices";
+import { PlanBadge } from "@/platform/plan/plan-locked";
+import { upgradeHref } from "@/platform/plan/plan";
+import { BUSINESS, useCan } from "@/platform/plan/permissions";
 
 const STATUSES: InvoiceStatus[] = [
   "DRAFT",
@@ -50,8 +52,8 @@ export function InvoicesPage() {
   const navigate = useRouter();
   const { applications, isLoading: appsLoading } = useApplication();
   const available = applications.some((a) => a.key === "business-operations");
-  const role = getStoredAuth()?.user?.role;
-  const canEdit = role === "OWNER" || role === "ADMIN";
+  const canEdit = useCan(BUSINESS.invoiceWrite);
+  const canIssue = useCan(BUSINESS.invoiceIssue);
 
   useEffect(() => {
     if (!flags.platformShell) navigate.replace("/");
@@ -137,10 +139,18 @@ export function InvoicesPage() {
         actions={
           canEdit ? (
             <div className="flex items-center gap-2">
-              {aiStatus?.configured ? (
+              {aiStatus?.configured && aiStatus.allowed !== false ? (
                 <Button variant="outline" onClick={() => setAiOpen(true)}>
                   <Sparkles className="h-4 w-4" /> AI draft
                 </Button>
+              ) : aiStatus?.configured ? (
+                <a
+                  href={upgradeHref("BUSINESS")}
+                  title="AI invoice drafts are on the Business plan"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-dashed border-border px-3 py-1.5 text-[13px] text-muted-foreground hover:text-foreground"
+                >
+                  <Sparkles className="h-4 w-4" /> AI draft <PlanBadge plan="BUSINESS" />
+                </a>
               ) : null}
               <Button onClick={() => navigate.push("/business/invoices/new")}>
                 <Plus className="h-4 w-4" /> New invoice
@@ -291,7 +301,7 @@ export function InvoicesPage() {
                             >
                               <Eye className="h-3.5 w-3.5" />
                             </IconButton>
-                            {canEdit && draft ? (
+                            {canIssue && draft ? (
                               <IconButton
                                 title="Issue"
                                 onClick={() => setConfirm({ action: "issue", inv })}

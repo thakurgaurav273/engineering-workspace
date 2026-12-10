@@ -18,7 +18,6 @@ import { AppShell } from "@/platform/shell/app-shell";
 import { PageBody, Card, Button } from "@grovyn/ui/primitives";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@grovyn/ui/components/dialog";
 import { flags } from "@/shared/lib/flags";
-import { getStoredAuth } from "@/platform/auth/auth";
 import { useApplication } from "@/platform/registry/application-context";
 import { InvoiceEditor, Totals } from "@/applications/business/components/invoice-editor";
 import { ConfirmDialog } from "@/applications/business/components/confirm-dialog";
@@ -34,6 +33,7 @@ import {
   type InvoiceStatus,
 } from "@/applications/business/lib/business-invoices";
 import { DocumentPdfPreview } from "@/applications/business/components/document-pdf-preview";
+import { BUSINESS, useCan } from "@/platform/plan/permissions";
 
 type Action = "issue" | "cancel" | "delete" | "duplicate" | "send";
 
@@ -41,8 +41,8 @@ export function InvoiceDetailPage({ id }: { id: string }) {
   const navigate = useRouter();
   const { applications, isLoading: appsLoading } = useApplication();
   const available = applications.some((a) => a.key === "business-operations");
-  const role = getStoredAuth()?.user?.role;
-  const canEdit = role === "OWNER" || role === "ADMIN";
+  const canEdit = useCan(BUSINESS.invoiceWrite);
+  const canIssue = useCan(BUSINESS.invoiceIssue);
   const [confirm, setConfirm] = useState<Action | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
 
@@ -155,21 +155,27 @@ export function InvoiceDetailPage({ id }: { id: string }) {
                 >
                   <Download className="h-3.5 w-3.5" /> Download PDF
                 </Button>
-                {canEdit ? (
+                {canEdit || canIssue ? (
                   <>
-                    <Button variant="secondary" onClick={() => setConfirm("send")}>
-                      <Send className="h-3.5 w-3.5" /> Send
-                    </Button>
+                    {canEdit ? (
+                      <Button variant="secondary" onClick={() => setConfirm("send")}>
+                        <Send className="h-3.5 w-3.5" /> Send
+                      </Button>
+                    ) : null}
                     {isDraft ? (
                       <>
-                        <Button onClick={() => setConfirm("issue")}>
-                          <CheckCircle2 className="h-3.5 w-3.5" /> Issue
-                        </Button>
-                        <Button variant="outline" onClick={() => setConfirm("delete")}>
-                          <Trash2 className="h-3.5 w-3.5" /> Delete
-                        </Button>
+                        {canIssue ? (
+                          <Button onClick={() => setConfirm("issue")}>
+                            <CheckCircle2 className="h-3.5 w-3.5" /> Issue
+                          </Button>
+                        ) : null}
+                        {canEdit ? (
+                          <Button variant="outline" onClick={() => setConfirm("delete")}>
+                            <Trash2 className="h-3.5 w-3.5" /> Delete
+                          </Button>
+                        ) : null}
                       </>
-                    ) : (
+                    ) : canEdit ? (
                       <>
                         {cancellable ? (
                           <Button variant="outline" onClick={() => setConfirm("cancel")}>
@@ -180,7 +186,7 @@ export function InvoiceDetailPage({ id }: { id: string }) {
                           <Copy className="h-3.5 w-3.5" /> Duplicate
                         </Button>
                       </>
-                    )}
+                    ) : null}
                   </>
                 ) : null}
               </div>

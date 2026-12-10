@@ -34,7 +34,7 @@ describe('GoalsService - who can change a goal, and linked work', () => {
       $transaction: jest.fn(async (ops) => Promise.all(ops)),
     };
     goalProgress = { workFor: jest.fn(async () => new Map()), syncGoals: jest.fn() };
-    service = new GoalsService(prisma, { notify: jest.fn() } as any, goalProgress);
+    service = new GoalsService(prisma, { notify: jest.fn() } as any, goalProgress, { assertCanAdd: jest.fn() } as any);
   });
 
   it('lets the person who assigned the goal edit it', async () => {

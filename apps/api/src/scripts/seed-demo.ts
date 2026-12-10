@@ -39,6 +39,7 @@ import { QuotationsService } from '../business-operations/quotations/quotations.
 import { ProposalsService } from '../business-operations/proposals/proposals.service';
 import { OfferLettersService } from '../business-operations/offer-letters/offer-letters.service';
 import { DocumentNumberingService } from '../business-operations/document-numbering/document-numbering.service';
+import { CustomRolesService } from '../kernel/authorization/custom-roles/custom-roles.service';
 import {
   BUSINESS_APP,
   CHECK_IN_BLOCKERS,
@@ -184,6 +185,7 @@ class DemoSeeder {
     await this.seedIssues();
     await this.seedWorkspace();
     await this.seedBusiness();
+    await this.seedRoles();
     await this.seedInbox();
     this.report();
   }
@@ -249,6 +251,10 @@ class DemoSeeder {
         name: ORG.name,
         slug: ORG_SLUG,
         description: ORG.description,
+        // Business so visitors can try every feature, with no plan limits in the way.
+        plan: 'BUSINESS',
+        billingCycle: 'YEARLY',
+        planUpdatedAt: NOW,
         createdAt: at(oldest, 4),
         settings: { create: { onboardingDefaults: { [DEMO_MARKER]: true } } },
       },
@@ -886,6 +892,27 @@ class DemoSeeder {
   }
 
   /** The demo account's bell: everything from the last two days unread, older ones read. */
+  /** Custom roles (Business plan): one in use by the engineering managers, one ready to assign. */
+  private async seedRoles(): Promise<void> {
+    const roles = this.service(CustomRolesService);
+    const hiring = await roles.create(this.orgId, {
+      name: 'Hiring manager',
+      description: 'Drafts and sends offer letters for their team.',
+      permissions: ['business-operations:offer-letter:write', 'business-operations:offer-letter:send'],
+    });
+    await roles.setMembers(this.orgId, hiring.id, [this.id('karan'), this.id('sneha')]);
+    await roles.create(this.orgId, {
+      name: 'Accountant',
+      description: 'Handles billing: invoices and payments.',
+      permissions: [
+        'business-operations:invoice:write',
+        'business-operations:invoice:issue',
+        'business-operations:payment:write',
+      ],
+    });
+    this.counts.customRoles = 2;
+  }
+
   private async seedInbox(): Promise<void> {
     const readBefore = at(2, 0);
     await this.prisma.notification.createMany({

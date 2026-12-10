@@ -14,6 +14,7 @@ import { extractMentionIds } from "@/common/mentions";
 import { NotificationsService } from "@/platform/notifications/notifications.service";
 import { NotificationTemplates } from "@/platform/notifications/notification-templates";
 import { CreateIssueDto, IssueCommentDto, ListIssuesDto, UpdateIssueDto } from "./dto/issue.dto";
+import { PlanService } from "@/kernel/plans/plan.service";
 import { IssueAccess, isOrgAdmin, personSelect } from "./issue-access";
 import { OPEN_CATEGORIES, sortStates, stateSelect } from "./workflow";
 
@@ -126,6 +127,7 @@ export class IssuesService {
     private access: IssueAccess,
     private notifications: NotificationsService,
     private goalProgress: GoalProgressService,
+    private plans: PlanService,
   ) {}
 
   // ---------------------------------------------------------------- reads
@@ -300,6 +302,7 @@ export class IssuesService {
 
   async create(caller: JwtPayload, dto: CreateIssueDto) {
     await this.access.team(dto.teamId, caller.orgId);
+    await this.plans.assertCanAdd(caller.orgId, "issues");
     const refs = await this.validateRefs(caller, dto.teamId, dto);
     const state = dto.stateId
       ? await this.stateOfTeam(dto.stateId, dto.teamId)
@@ -505,6 +508,8 @@ export class IssuesService {
 
   async setArchived(idOrIdentifier: string, caller: JwtPayload, archived: boolean) {
     const existing = await this.resolve(idOrIdentifier, caller.orgId);
+    // Archived issues don't count toward the plan limit, so restoring one takes a slot again.
+    if (!archived && existing.archivedAt) await this.plans.assertCanAdd(caller.orgId, "issues");
     const issue = await this.prisma.issue.update({
       where: { id: existing.id },
       data: { archivedAt: archived ? new Date() : null },

@@ -1,5 +1,6 @@
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import type { Browser } from 'puppeteer';
+import { corsOrigins } from '@/common/origins';
 
 export interface PdfOptions {
   /** Adds a "Page X of Y" footer at this position. */
@@ -14,7 +15,7 @@ const RENDER_TIMEOUT_MS = 20_000;
  */
 export function allowedAssetHosts(): string[] {
   const hosts = new Set(['res.cloudinary.com', 'fonts.googleapis.com', 'fonts.gstatic.com']);
-  for (const url of [process.env.R2_PUBLIC_URL, process.env.FRONTEND_URL]) {
+  for (const url of [process.env.R2_PUBLIC_URL, ...corsOrigins()]) {
     try {
       if (url) hosts.add(new URL(url).hostname);
     } catch {

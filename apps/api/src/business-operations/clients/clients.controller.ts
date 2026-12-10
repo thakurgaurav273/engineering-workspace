@@ -18,6 +18,8 @@ import { ClientsService } from './clients.service';
 import { CreateClientDto } from './dto/create-client.dto';
 import { UpdateClientDto } from './dto/update-client.dto';
 import { ListClientsDto } from './dto/list-clients.dto';
+import { RequiresPlan } from '../../kernel/plans/plan-feature.decorator';
+import { Audited } from '../../kernel/audit/audited.decorator';
 
 type Principal = { orgId?: string };
 
@@ -26,6 +28,7 @@ type Principal = { orgId?: string };
  * authoritative). @RequirePermission adds PDP shadow coverage.
  */
 @UseGuards(JwtAuthGuard)
+@RequiresPlan('business')
 @Controller('business/clients')
 export class ClientsController {
   constructor(private readonly clients: ClientsService) {}
@@ -62,6 +65,7 @@ export class ClientsController {
   @UseGuards(RolesGuard)
   @Roles('OWNER', 'ADMIN')
   @RequirePermission('business-operations:client:write')
+  @Audited('client.archive', { targetType: 'client' })
   archive(@CurrentUser() user: Principal, @Param('id') id: string) {
     return this.clients.archive(id, user.orgId!);
   }
@@ -70,6 +74,7 @@ export class ClientsController {
   @UseGuards(RolesGuard)
   @Roles('OWNER', 'ADMIN')
   @RequirePermission('business-operations:client:write')
+  @Audited('client.restore', { targetType: 'client' })
   restore(@CurrentUser() user: Principal, @Param('id') id: string) {
     return this.clients.restore(id, user.orgId!);
   }

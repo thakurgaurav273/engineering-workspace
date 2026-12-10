@@ -15,26 +15,14 @@ NestJS 10 REST API for the LoomWork engineering performance platform. All endpoi
 
 ## Quick Start
 
+See the [README](README.md#run-it-locally) for full setup. In short, from the repo root:
+
 ```bash
-cd backend
-cp .env.example .env
-# Edit DATABASE_URL and JWT secrets in .env
-
-# Start PostgreSQL
-docker compose up postgres -d
-
-# Install dependencies and run migrations
+docker compose -f apps/api/docker-compose.yml up -d postgres
+cp apps/api/.env.example apps/api/.env
 npm install
-npm run db:generate
-npm run db:migrate
-
-# Start dev server
-npm run start:dev
-```
-
-Or from root:
-
-```bash
+npm run api:db:generate
+npm run api:db:migrate
 npm run api:dev
 ```
 

@@ -9,8 +9,8 @@ import { AppShell } from "@/platform/shell/app-shell";
 import { PageHeader, PageBody, Card, Button } from "@grovyn/ui/primitives";
 import { api } from "@/shared/lib/api";
 import { flags } from "@/shared/lib/flags";
-import { getStoredAuth } from "@/platform/auth/auth";
 import { useApplication } from "@/platform/registry/application-context";
+import { BUSINESS, useCan } from "@/platform/plan/permissions";
 
 interface CompanyProfile {
   legalName: string;
@@ -80,8 +80,7 @@ export function CompanyProfilePage() {
   const queryClient = useQueryClient();
   const { applications, isLoading: appsLoading } = useApplication();
   const available = applications.some((a) => a.key === "business-operations");
-  const role = getStoredAuth()?.user?.role;
-  const canEdit = role === "OWNER" || role === "ADMIN";
+  const canEdit = useCan(BUSINESS.companyWrite);
 
   useEffect(() => {
     if (!flags.platformShell) navigate.replace("/");

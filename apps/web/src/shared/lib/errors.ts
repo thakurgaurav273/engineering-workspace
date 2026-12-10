@@ -1,6 +1,7 @@
 import { toast } from "sonner";
 import { ApiError } from "@/shared/lib/api";
 import { asSentence } from "@/shared/lib/validation-messages";
+import { planErrorOf, upgradeHref } from "@/platform/plan/plan";
 
 /**
  * Why an action failed, in words the person who tried it can act on: the API's own reason
@@ -34,6 +35,11 @@ export function errorReason(error: unknown): string {
  */
 export function toastError(error: unknown, title?: string): void {
   const reason = errorReason(error);
-  if (title) toast.error(title, { description: reason });
-  else toast.error(reason);
+  // Plan limits and locked features get an Upgrade button instead of a dead end.
+  const planError = planErrorOf(error);
+  const action = planError
+    ? { label: "Upgrade", onClick: () => window.open(upgradeHref(planError.upgradeTo), "_self") }
+    : undefined;
+  if (title) toast.error(title, { description: reason, action });
+  else toast.error(reason, { action });
 }

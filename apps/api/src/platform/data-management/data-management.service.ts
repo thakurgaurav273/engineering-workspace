@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '@/prisma/prisma.service';
+import { PlanService } from '@/kernel/plans/plan.service';
 import { paginate } from '@/common/dto/pagination.dto';
 import { AdminListQueryDto } from './dto/admin-list-query.dto';
 
@@ -23,7 +24,10 @@ const userSummarySelect = {
 
 @Injectable()
 export class DataManagementService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private plans: PlanService,
+  ) {}
 
   private readonly checkInSelect = {
     id: true,
@@ -86,6 +90,12 @@ export class DataManagementService {
     user: { select: userSummarySelect },
   };
 
+  /** from/to filter on `field`, clamped to the plan's history window (90 days on Free). */
+  private async historyWhere<F extends 'date' | 'weekStart'>(orgId: string, field: F, from?: string, to?: string) {
+    const range = await this.plans.historyRange(orgId, from, to);
+    return range ? ({ [field]: range } as Record<F, { gte?: Date; lte?: Date }>) : {};
+  }
+
   private dateRangeFilter(from?: string, to?: string) {
     if (!from && !to) return {};
     return {
@@ -109,7 +119,7 @@ export class DataManagementService {
           { blockers: { contains: search, mode: 'insensitive' as const } },
         ],
       }),
-      ...(from || to ? { date: this.dateRangeFilter(from, to) } : {}),
+      ...(await this.historyWhere(orgId, 'date', from, to)),
     };
 
     const [data, total] = await Promise.all([
@@ -237,7 +247,7 @@ export class DataManagementService {
             ]
           : []),
       ],
-      ...(from || to ? { weekStart: this.dateRangeFilter(from, to) } : {}),
+      ...(await this.historyWhere(orgId, 'weekStart', from, to)),
     };
 
     const [data, total] = await Promise.all([

@@ -1,3 +1,5 @@
+import { frontendUrl } from './origins';
+
 /**
  * Platform branding for server-rendered output (transactional emails, API docs), set per
  * deployment via APP_NAME / APP_TAGLINE / APP_LOGO_URL - the API-side twins of the web app's
@@ -20,7 +22,7 @@ export function getBrand(): { name: string; tagline: string; logoUrl: string } {
 function absoluteLogoUrl(logo: string | undefined): string {
   if (!logo) return '';
   try {
-    return new URL(logo, process.env.FRONTEND_URL).toString();
+    return new URL(logo, frontendUrl()).toString();
   } catch {
     return '';
   }

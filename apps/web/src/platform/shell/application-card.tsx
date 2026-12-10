@@ -6,6 +6,8 @@ import {
   type ApplicationManifest,
 } from "@/platform/registry/app-registry";
 import { relativeTime } from "@/platform/shell/launcher-prefs";
+import { PlanBadge } from "@/platform/plan/plan-locked";
+import { PLAN_NAMES, upgradeHref } from "@/platform/plan/plan";
 
 interface BadgeSpec {
   label: string;
@@ -147,5 +149,36 @@ export function ApplicationCard({
     >
       {body}
     </Link>
+  );
+}
+
+/** An app the organization's plan doesn't include: what it does, and how to unlock it. */
+export function LockedApplicationCard({ app }: { app: ApplicationManifest }) {
+  const Icon = iconFor(app.icon);
+  const to = app.lockedByPlan?.upgradeTo ?? "TEAM";
+  return (
+    <div className="relative flex min-h-[188px] flex-col rounded-2xl border border-dashed border-border bg-card/40 p-5">
+      <span className="grid h-12 w-12 place-items-center rounded-xl bg-surface text-muted-foreground ring-1 ring-border/60">
+        <Icon className="h-6 w-6" />
+      </span>
+      <div className="mt-4 min-w-0 flex-1">
+        <div className="flex items-center gap-2">
+          <h3 className="truncate text-[15px] font-semibold tracking-tight text-foreground/80">{app.name}</h3>
+          <PlanBadge plan={to} />
+        </div>
+        {app.description ? (
+          <p className="mt-1 line-clamp-2 text-[12.5px] leading-relaxed text-muted-foreground">{app.description}</p>
+        ) : null}
+      </div>
+      <div className="mt-3 flex items-center justify-between border-t border-border/60 pt-3 text-[12px]">
+        <a href="/pricing" className="text-muted-foreground hover:text-foreground">
+          Compare plans
+        </a>
+        <a href={upgradeHref(to)} className="inline-flex items-center gap-1 font-medium text-foreground/80 hover:text-foreground">
+          Upgrade to {PLAN_NAMES[to]}
+          <ArrowRight className="h-3.5 w-3.5" />
+        </a>
+      </div>
+    </div>
   );
 }

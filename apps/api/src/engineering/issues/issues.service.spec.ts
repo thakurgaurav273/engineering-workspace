@@ -114,7 +114,7 @@ describe("IssuesService", () => {
     notifications = { notify: jest.fn(), notifyMentions: jest.fn() };
     service = new IssuesService(prisma, new IssueAccess(prisma), notifications, {
       syncOrg: jest.fn(),
-    } as any);
+    } as any, { assertCanAdd: jest.fn() } as any);
     prisma.team.findFirst.mockResolvedValue({ id: "t-1", orgId: "org-1", archivedAt: null });
   });
 

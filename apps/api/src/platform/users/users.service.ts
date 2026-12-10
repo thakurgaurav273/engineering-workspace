@@ -17,6 +17,8 @@ import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { paginate, PaginationDto } from '@/common/dto/pagination.dto';
 import { generateStrongPassword } from '@/common/utils/generate-password';
+import { frontendUrl } from '@/common/origins';
+import { PlanService } from '@/kernel/plans/plan.service';
 
 type RoleValue = 'OWNER' | 'ADMIN' | 'MEMBER';
 
@@ -41,6 +43,7 @@ export class UsersService {
     private prisma: PrismaService,
     private mail: MailService,
     private storage: StorageService,
+    private plans: PlanService,
   ) {}
 
   // Flattens a Membership (+ joined User) back into the shape every existing
@@ -167,6 +170,7 @@ export class UsersService {
   }
 
   async create(dto: CreateUserDto, orgId: string) {
+    await this.plans.assertCanAdd(orgId, 'people');
     const existingUser = await this.prisma.user.findUnique({ where: { email: dto.email } });
 
     if (existingUser) {
@@ -320,6 +324,9 @@ export class UsersService {
       throw new ForbiddenException(`Cannot ${isActive ? 'reactivate' : 'deactivate'} this user`);
     }
 
+    // Reactivating someone takes a seat again.
+    if (isActive && !target.isActive) await this.plans.assertCanAdd(orgId, 'people');
+
     this.logger.log(`Status changed: ${target.email} -> isActive=${isActive} by ${requesterId}`);
     await this.prisma.membership.update({
       where: { userId_orgId: { userId: id, orgId } },
@@ -344,7 +351,7 @@ export class UsersService {
     await this.prisma.user.update({ where: { id }, data: { passwordHash } });
 
     const org = await this.prisma.organization.findUnique({ where: { id: orgId } });
-    const loginUrl = `${process.env.FRONTEND_URL || 'http://localhost:5173'}/login`;
+    const loginUrl = `${frontendUrl()}/login`;
     await this.mail.sendPasswordResetEmail(target.email, newPassword, org?.name ?? 'your organization', loginUrl);
 
     this.logger.log(`Password reset for ${target.email} by ${requesterId}`);

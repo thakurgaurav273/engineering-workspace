@@ -6,6 +6,7 @@ import {
   isPlatformNav,
   type ApplicationManifest,
 } from "@/platform/registry/app-registry";
+import { PlanLockedScreen } from "@/platform/plan/plan-locked";
 
 /**
  * Single source of truth for "which application am I in". The shell reads everything it
@@ -15,6 +16,8 @@ import {
 export interface ApplicationContextValue {
   /** Launchable applications available to the user (from the registry). */
   applications: ApplicationManifest[];
+  /** Apps the org's plan doesn't include: shown in the launcher with an upgrade prompt. */
+  lockedApplications: ApplicationManifest[];
   /** Always-present platform navigation (e.g. Settings) - not a launchable app. */
   platformNav: ApplicationManifest[];
   /** The launchable application that owns the current route, or null. */
@@ -64,12 +67,15 @@ export function ApplicationProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<ApplicationContextValue>(() => {
     const manifests = data ?? [];
-    const applications = manifests.filter(isLaunchable);
+    const launchable = manifests.filter(isLaunchable);
+    const applications = launchable.filter((a) => !a.lockedByPlan);
+    const lockedApplications = launchable.filter((a) => a.lockedByPlan);
     const platformNav = manifests.filter(isPlatformNav);
     const activeApplication = resolveActive(pathname, applications);
 
     return {
       applications,
+      lockedApplications,
       platformNav,
       activeApplication,
       activeManifest: activeApplication,
@@ -84,7 +90,13 @@ export function ApplicationProvider({ children }: { children: ReactNode }) {
     };
   }, [data, isLoading, pathname, navigate]);
 
-  return <ApplicationContext.Provider value={value}>{children}</ApplicationContext.Provider>;
+  // A route inside an app the plan doesn't include gets the upgrade screen instead of the app.
+  const lockedHere = resolveActive(pathname, value.lockedApplications);
+  return (
+    <ApplicationContext.Provider value={value}>
+      {lockedHere ? <PlanLockedScreen app={lockedHere} /> : children}
+    </ApplicationContext.Provider>
+  );
 }
 
 export function useApplication(): ApplicationContextValue {

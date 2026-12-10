@@ -3,16 +3,15 @@ import { useRouter } from "next/navigation";
 import { AppShell } from "@/platform/shell/app-shell";
 import { PageHeader, PageBody } from "@grovyn/ui/primitives";
 import { flags } from "@/shared/lib/flags";
-import { getStoredAuth } from "@/platform/auth/auth";
 import { useApplication } from "@/platform/registry/application-context";
 import { OfferLetterEditor } from "@/applications/business/components/offer-letter-editor";
+import { BUSINESS, useCan } from "@/platform/plan/permissions";
 
 export function NewOfferLetterPage() {
   const navigate = useRouter();
   const { applications, isLoading } = useApplication();
   const available = applications.some((a) => a.key === "business-operations");
-  const role = getStoredAuth()?.user?.role;
-  const canEdit = role === "OWNER" || role === "ADMIN";
+  const canEdit = useCan(BUSINESS.offerLetterWrite);
 
   useEffect(() => {
     if (!flags.platformShell) navigate.replace("/");

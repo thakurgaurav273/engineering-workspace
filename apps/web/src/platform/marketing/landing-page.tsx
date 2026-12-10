@@ -9,7 +9,7 @@ import { MOTION_CSS } from "./motion-css";
 import { TYPE_CSS } from "./type-css";
 import { delay, useInView, usePrefersReducedMotion, useScrollProgress, useSequence } from "./motion";
 import { SiteHeader } from "./site-header";
-import { SIGN_IN, SIGN_UP } from "./site";
+import { HAS_DEMO, SIGN_IN, SIGN_UP } from "./site";
 import { ButtonLink, CtaBand, HUES, type HueKey, INDIGO, SiteFooter, Stage, focusRing } from "./ui";
 import {
   AccessPanel,
@@ -111,8 +111,9 @@ function Hero() {
             <ButtonLink href={SIGN_UP} variant="white">
               Create an organization
             </ButtonLink>
+            {/* The sign-in page carries the one-click demo login, so lead visitors there by name. */}
             <ButtonLink href={SIGN_IN} variant="outline-dark">
-              Sign in
+              {HAS_DEMO ? "Try the live demo" : "Sign in"}
             </ButtonLink>
           </div>
         </div>

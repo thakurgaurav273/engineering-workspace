@@ -14,7 +14,6 @@ import {
   DialogFooter,
 } from "@grovyn/ui/components/dialog";
 import { flags } from "@/shared/lib/flags";
-import { getStoredAuth } from "@/platform/auth/auth";
 import { useApplication } from "@/platform/registry/application-context";
 import {
   useClients,
@@ -22,13 +21,13 @@ import {
   type Client,
 } from "@/applications/business/lib/business-clients";
 import { ClientFormDialog } from "@/applications/business/components/client-form-dialog";
+import { BUSINESS, useCan } from "@/platform/plan/permissions";
 
 export function ClientsPage() {
   const navigate = useRouter();
   const { applications, isLoading: appsLoading } = useApplication();
   const available = applications.some((a) => a.key === "business-operations");
-  const role = getStoredAuth()?.user?.role;
-  const canEdit = role === "OWNER" || role === "ADMIN";
+  const canEdit = useCan(BUSINESS.clientWrite);
 
   useEffect(() => {
     if (!flags.platformShell) navigate.replace("/");

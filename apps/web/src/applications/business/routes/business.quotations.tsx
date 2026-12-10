@@ -11,7 +11,6 @@ import { BusinessDocumentStatusBadge } from "@/applications/business/components/
 import { IconButton } from "@/applications/business/components/icon-button";
 import { money } from "@/applications/business/lib/business-format";
 import { flags } from "@/shared/lib/flags";
-import { getStoredAuth } from "@/platform/auth/auth";
 import { useApplication } from "@/platform/registry/application-context";
 import { useClients } from "@/applications/business/lib/business-clients";
 import {
@@ -21,6 +20,7 @@ import {
   type Quotation,
   type QuotationStatus,
 } from "@/applications/business/lib/business-quotations";
+import { BUSINESS, useCan } from "@/platform/plan/permissions";
 
 const STATUSES: QuotationStatus[] = [
   "DRAFT",
@@ -37,8 +37,8 @@ export function QuotationsPage() {
   const navigate = useRouter();
   const { applications, isLoading: appsLoading } = useApplication();
   const available = applications.some((a) => a.key === "business-operations");
-  const role = getStoredAuth()?.user?.role;
-  const canEdit = role === "OWNER" || role === "ADMIN";
+  const canEdit = useCan(BUSINESS.quotationWrite);
+  const canIssue = useCan(BUSINESS.quotationIssue);
 
   useEffect(() => {
     if (!flags.platformShell) navigate.replace("/");
@@ -264,7 +264,7 @@ export function QuotationsPage() {
                             >
                               <Eye className="h-3.5 w-3.5" />
                             </IconButton>
-                            {canEdit && draft ? (
+                            {canIssue && draft ? (
                               <IconButton
                                 title="Issue"
                                 onClick={() => setConfirm({ action: "issue", q })}

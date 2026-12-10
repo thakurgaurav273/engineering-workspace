@@ -10,7 +10,6 @@ import { ConfirmDialog } from "@/applications/business/components/confirm-dialog
 import { BusinessDocumentStatusBadge } from "@/applications/business/components/document-status-badge";
 import { IconButton } from "@/applications/business/components/icon-button";
 import { flags } from "@/shared/lib/flags";
-import { getStoredAuth } from "@/platform/auth/auth";
 import { useApplication } from "@/platform/registry/application-context";
 import {
   useOfferLetters,
@@ -22,6 +21,7 @@ import {
   type OfferLetterStatus,
   type EmploymentType,
 } from "@/applications/business/lib/business-offer-letters";
+import { BUSINESS, useCan } from "@/platform/plan/permissions";
 
 const STATUSES: OfferLetterStatus[] = [
   "DRAFT",
@@ -37,8 +37,8 @@ export function OfferLettersPage() {
   const navigate = useRouter();
   const { applications, isLoading: appsLoading } = useApplication();
   const available = applications.some((a) => a.key === "business-operations");
-  const role = getStoredAuth()?.user?.role;
-  const canEdit = role === "OWNER" || role === "ADMIN";
+  const canEdit = useCan(BUSINESS.offerLetterWrite);
+  const canSend = useCan(BUSINESS.offerLetterSend);
 
   useEffect(() => {
     if (!flags.platformShell) navigate.replace("/");
@@ -224,7 +224,7 @@ export function OfferLettersPage() {
                             >
                               <Eye className="h-3.5 w-3.5" />
                             </IconButton>
-                            {canEdit && draft ? (
+                            {canSend && draft ? (
                               <IconButton
                                 title="Send"
                                 onClick={() => setConfirm({ action: "send", o })}

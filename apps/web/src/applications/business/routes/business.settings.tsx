@@ -6,7 +6,6 @@ import { toastError } from "@/shared/lib/errors";
 import { AppShell } from "@/platform/shell/app-shell";
 import { PageHeader, PageBody, Card, Button } from "@grovyn/ui/primitives";
 import { flags } from "@/shared/lib/flags";
-import { getStoredAuth } from "@/platform/auth/auth";
 import { useApplication } from "@/platform/registry/application-context";
 import {
   useDocNumbering,
@@ -17,13 +16,14 @@ import {
   type BusinessDocumentType,
 } from "@/applications/business/lib/business-document-numbering";
 import { TaxConfigPanel } from "@/applications/business/components/tax-config-panel";
+import { BUSINESS, useCan } from "@/platform/plan/permissions";
 
 export function BusinessSettingsPage() {
   const navigate = useRouter();
   const { applications, isLoading: appsLoading } = useApplication();
   const available = applications.some((a) => a.key === "business-operations");
-  const role = getStoredAuth()?.user?.role;
-  const canEdit = role === "OWNER" || role === "ADMIN";
+  const canEdit = useCan(BUSINESS.numberingWrite);
+  const canEditTax = useCan(BUSINESS.taxWrite);
 
   useEffect(() => {
     if (!flags.platformShell) navigate.replace("/");
@@ -91,7 +91,7 @@ export function BusinessSettingsPage() {
         </div>
 
         {tab === "tax" ? (
-          <TaxConfigPanel canEdit={canEdit} enabled={flags.platformShell && available} />
+          <TaxConfigPanel canEdit={canEditTax} enabled={flags.platformShell && available} />
         ) : isLoading ? (
           <div className="grid place-items-center py-16 text-muted-foreground">
             <Loader2 className="h-5 w-5 animate-spin" />

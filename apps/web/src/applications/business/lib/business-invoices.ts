@@ -251,9 +251,12 @@ export function useInvoiceMutations() {
   };
 }
 
-/** Whether AI drafting is configured on the server (HF_API_KEY set). Hides the feature if not. */
+/**
+ * Whether AI drafting is configured on the server (HF_API_KEY set) and `allowed` by the org's
+ * plan (Business). The UI shows the button when configured; when not allowed it shows it locked.
+ */
 export function useAiStatus(enabled = true) {
-  return useQuery<{ configured: boolean }>({
+  return useQuery<{ configured: boolean; allowed?: boolean }>({
     queryKey: ["business", "ai", "status"],
     queryFn: () => api.get("/business/ai/status"),
     enabled,

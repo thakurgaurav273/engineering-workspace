@@ -42,6 +42,7 @@ import {
   UserCheck,
 } from "lucide-react";
 import type { Status } from "@grovyn/types";
+import { HistoryNotice } from "@/platform/plan/plan-locked";
 
 
 type OrgRole = "OWNER" | "ADMIN" | "MEMBER";
@@ -393,6 +394,7 @@ export function PersonPage({ id }: { id: string }) {
           <RecognitionList recognitions={recognitions} isLoading={recognitionsLoading} />
         )}
         {tab === "timeline" && <TimelineView items={timeline ?? []} isLoading={timelineLoading} />}
+        <HistoryNotice what="check-ins and reviews" />
       </PageBody>
     </AppShell>
   );

@@ -10,7 +10,9 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsDateString, IsEnum, IsOptional, IsString, MaxLength } from 'class-validator';
+import { BillingCycle, Plan } from '@prisma/client';
+import { PlanService } from '../kernel/plans/plan.service';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { PaginationDto, paginate } from '../common/dto/pagination.dto';
@@ -35,6 +37,20 @@ class UpdateOrgDto {
   description?: string;
 }
 
+class SetPlanDto {
+  @IsEnum(Plan)
+  plan!: Plan;
+
+  @IsOptional()
+  @IsEnum(BillingCycle)
+  billingCycle?: BillingCycle;
+
+  /** End of the paid period (ISO date); informational until in-app billing exists. */
+  @IsOptional()
+  @IsDateString()
+  renewsAt?: string;
+}
+
 /**
  * Platform-wide administrative reads: system settings, storage inventory and the audit trail.
  * All SUPER_ADMIN-only, matching the rest of the platform surface. These compose existing
@@ -50,6 +66,7 @@ export class PlatformAdminController {
     private readonly flags: FeatureFlagService,
     private readonly storage: StorageService,
     private readonly audit: AuditService,
+    private readonly plans: PlanService,
   ) {}
 
   // ---- Settings: read-only platform/system information ----
@@ -136,6 +153,9 @@ export class PlatformAdminController {
         name: true,
         slug: true,
         status: true,
+        plan: true,
+        billingCycle: true,
+        planRenewsAt: true,
         description: true,
         logoUrl: true,
         createdAt: true,
@@ -147,6 +167,9 @@ export class PlatformAdminController {
       name: o.name,
       slug: o.slug,
       status: o.status,
+      plan: o.plan,
+      billingCycle: o.billingCycle,
+      planRenewsAt: o.planRenewsAt,
       description: o.description,
       logoUrl: o.logoUrl,
       createdAt: o.createdAt,
@@ -189,6 +212,18 @@ export class PlatformAdminController {
     return this.getOrgDetail(id);
   }
 
+  /** Move an organization to another plan. Upgrades are arranged by email and invoiced. */
+  @Patch('organizations/:id/plan')
+  async setOrganizationPlan(@Param('id') id: string, @Body() dto: SetPlanDto, @CurrentUser() user: Principal) {
+    this.requireSuperAdmin(user);
+    await this.plans.setPlan(
+      id,
+      { plan: dto.plan, billingCycle: dto.billingCycle, renewsAt: dto.renewsAt ? new Date(dto.renewsAt) : null },
+      { id: user.sub, email: user.email },
+    );
+    return this.getOrgDetail(id);
+  }
+
   @Post('organizations/:id/suspend')
   suspendOrganization(@Param('id') id: string, @CurrentUser() user: Principal) {
     return this.setOrgStatus(id, 'SUSPENDED', user);
@@ -227,6 +262,9 @@ export class PlatformAdminController {
         name: true,
         slug: true,
         status: true,
+        plan: true,
+        billingCycle: true,
+        planRenewsAt: true,
         description: true,
         logoUrl: true,
         createdAt: true,

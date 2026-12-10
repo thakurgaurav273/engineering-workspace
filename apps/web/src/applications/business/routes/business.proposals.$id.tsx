@@ -12,7 +12,6 @@ import { ConfirmDialog } from "@/applications/business/components/confirm-dialog
 import { ProposalEditor } from "@/applications/business/components/proposal-editor";
 import { sanitizeHtml } from "@grovyn/utils";
 import { flags } from "@/shared/lib/flags";
-import { getStoredAuth } from "@/platform/auth/auth";
 import { useApplication } from "@/platform/registry/application-context";
 import {
   useProposal,
@@ -22,6 +21,7 @@ import {
   type Proposal,
 } from "@/applications/business/lib/business-proposals";
 import { DocumentPdfPreview } from "@/applications/business/components/document-pdf-preview";
+import { BUSINESS, useCan } from "@/platform/plan/permissions";
 
 type Action = "send" | "archive" | "delete" | "duplicate";
 
@@ -29,8 +29,8 @@ export function ProposalDetailPage({ id }: { id: string }) {
   const navigate = useRouter();
   const { applications, isLoading: appsLoading } = useApplication();
   const available = applications.some((a) => a.key === "business-operations");
-  const role = getStoredAuth()?.user?.role;
-  const canEdit = role === "OWNER" || role === "ADMIN";
+  const canEdit = useCan(BUSINESS.proposalWrite);
+  const canSend = useCan(BUSINESS.proposalSend);
   const [confirm, setConfirm] = useState<Action | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
 
@@ -122,28 +122,30 @@ export function ProposalDetailPage({ id }: { id: string }) {
                 >
                   <Download className="h-3.5 w-3.5" /> Download PDF
                 </Button>
-                {canEdit ? (
-                  isDraft ? (
-                    <>
+                {isDraft ? (
+                  <>
+                    {canSend ? (
                       <Button onClick={() => setConfirm("send")}>
                         <Send className="h-3.5 w-3.5" /> Send
                       </Button>
+                    ) : null}
+                    {canEdit ? (
                       <Button variant="outline" onClick={() => setConfirm("delete")}>
                         <Trash2 className="h-3.5 w-3.5" /> Delete
                       </Button>
-                    </>
-                  ) : (
-                    <>
-                      {archivable ? (
-                        <Button variant="outline" onClick={() => setConfirm("archive")}>
-                          <Archive className="h-3.5 w-3.5" /> Archive
-                        </Button>
-                      ) : null}
-                      <Button variant="secondary" onClick={() => setConfirm("duplicate")}>
-                        <Copy className="h-3.5 w-3.5" /> Duplicate
+                    ) : null}
+                  </>
+                ) : canEdit ? (
+                  <>
+                    {archivable ? (
+                      <Button variant="outline" onClick={() => setConfirm("archive")}>
+                        <Archive className="h-3.5 w-3.5" /> Archive
                       </Button>
-                    </>
-                  )
+                    ) : null}
+                    <Button variant="secondary" onClick={() => setConfirm("duplicate")}>
+                      <Copy className="h-3.5 w-3.5" /> Duplicate
+                    </Button>
+                  </>
                 ) : null}
               </div>
             </div>

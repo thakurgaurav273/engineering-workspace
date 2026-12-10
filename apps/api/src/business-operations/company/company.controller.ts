@@ -6,6 +6,8 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequirePermission } from '../../kernel/authorization/require-permission.decorator';
 import { CompanyService } from './company.service';
 import { UpdateCompanyProfileDto } from './dto/update-company-profile.dto';
+import { RequiresPlan } from '../../kernel/plans/plan-feature.decorator';
+import { Audited } from '../../kernel/audit/audited.decorator';
 
 type Principal = { sub?: string; email?: string; orgId?: string };
 
@@ -15,6 +17,7 @@ type Principal = { sub?: string; email?: string; orgId?: string };
  * evaluated by the PDP in shadow mode.
  */
 @UseGuards(JwtAuthGuard)
+@RequiresPlan('business')
 @Controller('business/company')
 export class CompanyController {
   constructor(private readonly company: CompanyService) {}
@@ -29,6 +32,7 @@ export class CompanyController {
   @UseGuards(RolesGuard)
   @Roles('OWNER', 'ADMIN')
   @RequirePermission('business-operations:company:write')
+  @Audited('company.update', { targetType: 'company', target: 'result' })
   update(@CurrentUser() user: Principal, @Body() dto: UpdateCompanyProfileDto) {
     return this.company.upsert(user.orgId!, dto);
   }

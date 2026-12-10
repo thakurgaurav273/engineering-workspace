@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException, Logger } from '@nestjs/common';
 import { MembershipStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '@/prisma/prisma.service';
+import { PlanService } from '@/kernel/plans/plan.service';
 import { paginate, PaginationDto } from '@/common/dto/pagination.dto';
 
 export interface TimelineItem {
@@ -26,7 +27,10 @@ type MembershipView = Prisma.MembershipGetPayload<{ include: typeof membershipVi
 export class PeopleService {
   private readonly logger = new Logger(PeopleService.name);
 
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private plans: PlanService,
+  ) {}
 
   private toPersonView(m: MembershipView) {
     return {
@@ -116,9 +120,12 @@ export class PeopleService {
     await this.findOne(id, orgId);
     const { page = 1, limit = 20 } = pagination;
 
+    // Clamped to the plan's history window (90 days on Free).
+    const date = await this.plans.historyRange(orgId);
+    const where = { userId: id, orgId, ...(date && { date }) };
     const [data, total] = await Promise.all([
       this.prisma.checkIn.findMany({
-        where: { userId: id, orgId },
+        where,
         select: {
           id: true,
           status: true,
@@ -131,7 +138,7 @@ export class PeopleService {
         take: limit,
         orderBy: { date: 'desc' },
       }),
-      this.prisma.checkIn.count({ where: { userId: id, orgId } }),
+      this.prisma.checkIn.count({ where }),
     ]);
 
     return paginate(data, total, page, limit);
@@ -169,7 +176,8 @@ export class PeopleService {
     await this.findOne(id, orgId);
     const { page = 1, limit = 20 } = pagination;
 
-    const where = { revieweeId: id, orgId };
+    const weekStart = await this.plans.historyRange(orgId);
+    const where = { revieweeId: id, orgId, ...(weekStart && { weekStart }) };
     const [data, total] = await Promise.all([
       this.prisma.weeklyReview.findMany({
         where,

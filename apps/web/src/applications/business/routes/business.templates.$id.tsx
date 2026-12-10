@@ -61,7 +61,7 @@ import {
   SelectValue,
 } from "@grovyn/ui/components/select";
 import { Switch } from "@grovyn/ui/components/switch";
-import { getStoredAuth } from "@/platform/auth/auth";
+import { BUSINESS, useCan } from "@/platform/plan/permissions";
 import { ApiError } from "@/shared/lib/api";
 import { COMMENT_IMAGE_ACCEPT, uploadTemplateImage } from "@/shared/lib/uploads";
 import { useDebouncedValue } from "@/shared/hooks/use-debounced-value";
@@ -934,11 +934,11 @@ export function TemplateEditorPage({ id }: { id: string }) {
     router.replace(q ? `${pathname}?${q}` : pathname, { scroll: false });
   };
 
-  const role = getStoredAuth()?.user?.role;
   const { data: template, isLoading, error, refetch } = useTemplate(id);
   const { data: catalog } = useTemplateCatalog();
   const mutations = useTemplateMutations();
-  const canEdit = (role === "OWNER" || role === "ADMIN") && template?.status !== "ARCHIVED";
+  const canWrite = useCan(BUSINESS.templateWrite);
+  const canEdit = canWrite && template?.status !== "ARCHIVED";
 
   // Local working copy of the draft. `revision`/`savedHtml` track what's on the server.
   const [html, setHtml] = useState("");
@@ -1219,7 +1219,7 @@ export function TemplateEditorPage({ id }: { id: string }) {
                 </DropdownMenu>
               </div>
             )}
-            {template.status === "ARCHIVED" && (role === "OWNER" || role === "ADMIN") && (
+            {template.status === "ARCHIVED" && canWrite && (
               <Button
                 variant="secondary"
                 onClick={() => mutations.archive.mutate({ id: template.id, archived: false })}

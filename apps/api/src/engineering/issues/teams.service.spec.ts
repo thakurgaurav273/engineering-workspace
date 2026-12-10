@@ -42,7 +42,7 @@ describe("TeamService", () => {
       membership: { findUnique: jest.fn() },
       issueLabel: { count: jest.fn().mockResolvedValue(1), createMany: jest.fn() },
     };
-    service = new TeamsService(prisma, new IssueAccess(prisma));
+    service = new TeamsService(prisma, new IssueAccess(prisma), { assertCanAdd: jest.fn() } as any);
   });
 
   describe("create", () => {

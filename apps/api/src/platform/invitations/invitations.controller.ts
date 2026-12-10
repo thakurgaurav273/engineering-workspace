@@ -17,6 +17,7 @@ import { RolesGuard } from '@/common/guards/roles.guard';
 import { Roles } from '@/common/decorators/roles.decorator';
 import { Public } from '@/common/decorators/public.decorator';
 import { CurrentUser, JwtPayload } from '@/common/decorators/current-user.decorator';
+import { Audited } from '../../kernel/audit/audited.decorator';
 
 @ApiTags('invitations')
 @Controller('invitations')
@@ -35,6 +36,7 @@ export class InvitationsController {
   @Roles('OWNER', 'ADMIN')
   @Post()
   @ApiOperation({ summary: 'Invite a teammate by email' })
+  @Audited('invitation.send', { targetType: 'invitation', target: 'result', fields: ['email', 'role'] })
   create(@CurrentUser() user: JwtPayload, @Body() dto: CreateInvitationDto) {
     return this.invitationsService.create(dto, user.orgId, user.sub);
   }
@@ -54,6 +56,7 @@ export class InvitationsController {
   @Delete(':id')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Revoke a pending invitation' })
+  @Audited('invitation.revoke', { targetType: 'invitation' })
   revoke(@CurrentUser() user: JwtPayload, @Param('id') id: string) {
     return this.invitationsService.revoke(id, user.orgId);
   }
